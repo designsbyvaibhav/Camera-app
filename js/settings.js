@@ -15,6 +15,11 @@ export const FILMS = {
 };
 export const S_CURVE = .45;
 
+// Film grain, on top of the looks above. It becomes part of every photo for good, so a new strength
+// only counts for photos taken after it. The viewfinder is shown smaller than the photo is saved, so it
+// has its own number to look equally strong; there the grain moves every so many ms.
+export const GRAIN = { photo: 26, finder: 20, moves: 80 };
+
 // where the photo square sits in the leftover height of the viewfinder
 export const SQUARE_AT = .42;
 // the viewfinder is painted at about this many pixels, and at most once per this many ms

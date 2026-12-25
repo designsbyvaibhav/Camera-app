@@ -156,6 +156,26 @@ for (const [name, w, h] of [['tall phone', 360, 900], ['short phone', 360, 560],
     await c.close();
   });
 
+test('grain is about as strong in the photo as in the viewfinder', async () => {
+  const { c, p } = await launch(); await ready(p);
+  const r = await p.evaluate(async () => {
+    const { paint, bake } = await import('./js/film.js'), { GRAIN } = await import('./js/settings.js');
+    const grey = document.createElement('canvas'); grey.width = grey.height = 1080;
+    const g = grey.getContext('2d'); g.fillStyle = '#808080'; g.fillRect(0, 0, 1080, 1080);
+    // both at the size they are seen on a phone, spread of brightness in a small flat patch
+    const spread = (el, n) => {
+      const v = document.createElement('canvas'); v.width = v.height = n; const x = v.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(el, 0, 0, n, n);
+      const d = x.getImageData(n * .5, n * .5, 60, 60).data, a = []; for (let i = 0; i < d.length; i += 4) a.push(d[i + 1]);
+      const m = a.reduce((s, z) => s + z) / a.length; return Math.sqrt(a.reduce((s, z) => s + (z - m) ** 2, 0) / a.length);
+    };
+    const f = document.createElement('canvas'); paint(f, [grey, 0, 0, 1080, 1080], 'Classic', 424, 424, { amount: GRAIN.finder, clump: 1, from: 5 });
+    const t = performance.now(), photo = await createImageBitmap(bake([grey, 0, 0, 1080, 1080], 'Classic'));
+    return { finder: spread(f, 930), photo: spread(photo, 525), bake: performance.now() - t };
+  });
+  assert.ok(r.photo > 4, 'visible'); assert.ok(Math.abs(r.finder / r.photo - 1) < .25, 'alike');
+  await c.close();
+});
+
 test('no code can delete or overwrite a photo', async () => {
   const root = new URL('../', import.meta.url);
   for (const f of ['sw.js', ...(await readdir(new URL('js/', root))).map(f => 'js/' + f)]) {

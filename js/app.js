@@ -1,6 +1,6 @@
 // The camera screen: viewfinder, films, zoom and shutter.
-import { FILMS, SQUARE_AT, FINDER, ZOOM, SWIPE, NAME_SHOWS, TOAST_SHOWS, FLY } from './settings.js';
-import { paint, bake } from './film.js';
+import { FILMS, GRAIN, SQUARE_AT, FINDER, ZOOM, SWIPE, NAME_SHOWS, TOAST_SHOWS, FLY } from './settings.js';
+import { paint, bake, somewhere } from './film.js';
 import * as store from './store.js';
 import * as camera from './camera.js';
 import * as gallery from './gallery.js';
@@ -38,12 +38,16 @@ function frame() {
   $('sq').style.cssText = `left:${s.fx}px;top:${s.fy}px;width:${s.n}px;height:${s.n}px`;
   finder();
 }
+let grainFrom = somewhere(), grainAt = 0;
 function finder() {
   const { W, H } = square();
   if (!camera.live() || !W || !H) return;
   const w = Math.round(Math.sqrt(FINDER.pixels * W / H)), h = Math.round(w * H / W), c = crop();
-  paint($('scene'), c.full, film, w, h, 0);
-  if (peek) paint($('peek'), c.full, peek, w, h, 0);
+  const t = performance.now();
+  if (!still.matches && t - grainAt > GRAIN.moves) { grainAt = t; grainFrom = somewhere() }
+  const grain = { amount: GRAIN.finder, clump: 1, from: grainFrom };
+  paint($('scene'), c.full, film, w, h, grain);
+  if (peek) paint($('peek'), c.full, peek, w, h, grain);
 }
 const inGallery = () => $('phone').classList.contains('gal');
 let lastF = 0, opened = false;

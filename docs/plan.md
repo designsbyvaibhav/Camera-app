@@ -42,7 +42,7 @@ Build this as a real Android app that runs on a phone.
 
 ### Film settings
 
-Order of steps for each pixel: reduce saturation, darken towards the edges, apply a gentle S-curve (45% strength), then map black and white to the two tints. Add fine grain to the saved photo, and a faint warm glow in the top-left corner (white for Mono, pale blue for Cool). The exact code is the `paint` function in the prototype.
+Order of steps for each pixel: reduce saturation, darken towards the edges, apply a gentle S-curve (45% strength), then map black and white to the two tints. Add light film grain to the saved photo and the viewfinder (decided after trying it on a phone; strength is `GRAIN` in `js/settings.js`), and a faint warm glow in the top-left corner (white for Mono, pale blue for Cool). The exact code is the `paint` function in the prototype.
 
 | Film | Saturation | Black becomes (RGB) | White becomes (RGB) | Edge darkening |
 |---|---|---|---|---|
