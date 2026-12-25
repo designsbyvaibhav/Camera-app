@@ -127,6 +127,7 @@ An Android app for taking Polaroid-style photos directly in the app. The Polaroi
 - **Visual style: modern and minimal**, based on REF-001 and REF-002. Not the toy-camera look of the first prototype. The camera screen adds realistic materials, based on REF-005, REF-006 and REF-008.
 - **Mobile app, Android.** Kotlin, in the `android` folder (chosen 25 Dec 2026 for the best camera and performance).
 - **Name: Polaroid.** It is a registered brand, so a public release would need another name.
+- **Android photos: as sharp as the camera allows, with a little fine grain.** Up to 2160 x 2160, no softening, a weaker glow (after trying it on a phone). The web version keeps its softer look.
 - **App icon:** a plain white Polaroid frame on red. It stays the same; Android can't show progress on it.
 
 ## Leaning towards

@@ -53,7 +53,7 @@ class Camera(private val context: Context, private val finder: Finder, private v
         val shape = AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
         val preview = Preview.Builder().setTargetRotation(screen).setResolutionSelector(ResolutionSelector.Builder().setAspectRatioStrategy(shape)
             .setResolutionStrategy(ResolutionStrategy(android.util.Size(1440, 1080), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)).build()).build()
-        val photo = ImageCapture.Builder().setTargetRotation(screen).setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).setFlashMode(ImageCapture.FLASH_MODE_OFF)
+        val photo = ImageCapture.Builder().setTargetRotation(screen).setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).setFlashMode(ImageCapture.FLASH_MODE_OFF)
             .setResolutionSelector(ResolutionSelector.Builder().setAspectRatioStrategy(shape).build()).build()
         val sensor = provider!!.getCameraInfo(CameraSelector.DEFAULT_BACK_CAMERA).sensorRotationDegrees
         preview.setSurfaceProvider({ main.post(it) }) { r ->
@@ -128,12 +128,13 @@ fun cut(jpeg: ByteArray, degrees: Int, W: Float, H: Float, digital: Float): IntA
     val bmp = checkNotNull(BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, o))
     val w = if (across) bmp.height else bmp.width; val h = if (across) bmp.width else bmp.height
     val s = shot(w.toFloat(), h.toFloat(), W, H, digital)
+    val n = s.w.roundToInt().coerceIn(SMALLEST, PHOTO)
     val m = Matrix().apply {
         postTranslate(-bmp.width / 2f, -bmp.height / 2f); postRotate(degrees.toFloat()); postTranslate(w / 2f, h / 2f)
-        postTranslate(-s.x, -s.y); postScale(PHOTO / s.w, PHOTO / s.h)
+        postTranslate(-s.x, -s.y); postScale(n / s.w, n / s.h)
     }
-    val out = Bitmap.createBitmap(PHOTO, PHOTO, Bitmap.Config.ARGB_8888)
+    val out = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
     Canvas(out).drawBitmap(bmp, m, Paint(Paint.FILTER_BITMAP_FLAG))
     bmp.recycle()
-    return IntArray(PHOTO * PHOTO).also { out.getPixels(it, 0, PHOTO, 0, 0, PHOTO, PHOTO); out.recycle() }
+    return IntArray(n * n).also { out.getPixels(it, 0, n, 0, 0, n, n); out.recycle() }
 }

@@ -17,6 +17,9 @@ data class Shot(val id: String, val t: Long, val offset: Int, val film: String) 
 
 fun newShot(t: Long, offset: Int, film: String) = Shot("${t}_${offset}_${film}_${(0..0xFFFFFF).random().toString(16)}", t, offset, film)
 
+// how many pixels wide a square picture is
+fun across(px: IntArray) = kotlin.math.sqrt(px.size.toDouble()).toInt()
+
 // Where the photos live: as files in the app's own storage. The name of a file holds its date and film.
 //
 // THE ONE RULE THAT NEVER CHANGES: no photo is ever deleted. This class can add photos and read
@@ -31,7 +34,7 @@ class Store(root: File) {
         val to = file(s)
         if (to.exists()) return
         val part = File(dir, "${s.id}.part")
-        val b = Bitmap.createBitmap(px, PHOTO, PHOTO, Bitmap.Config.ARGB_8888)
+        val b = Bitmap.createBitmap(px, across(px), across(px), Bitmap.Config.ARGB_8888)
         FileOutputStream(part).use { check(b.compress(Bitmap.CompressFormat.JPEG, QUALITY, it)) }
         b.recycle()
         try {

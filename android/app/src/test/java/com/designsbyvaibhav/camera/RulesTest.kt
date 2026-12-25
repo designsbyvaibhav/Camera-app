@@ -18,21 +18,21 @@ import kotlin.math.abs
 @RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [35])
 class RulesTest {
     private fun root() = Files.createTempDirectory("photos").toFile()
-    private val grey = IntArray(PHOTO * PHOTO) { Color.GRAY }
+    private val grey = IntArray(1080 * 1080) { Color.GRAY }
 
     @Test fun `photos are still there after a restart, with their date and film`() {
         val dir = root(); val a = newShot(1_766_650_000_000, 19800, "Cool"); val b = newShot(1_766_650_009_000, -18000, "Mono")
         Store(dir).run { add(a, grey); add(b, grey) }
         assertEquals(listOf(b, a), Store(dir).all())
         val o = BitmapFactory.decodeFile(Store(dir).file(a).path)
-        assertEquals(PHOTO, o.width); assertEquals(PHOTO, o.height)
+        assertEquals(1080, o.width); assertEquals(1080, o.height)
         val e = androidx.exifinterface.media.ExifInterface(Store(dir).file(a))
         assertEquals("2025:12:25 13:36:40", e.getAttribute("DateTimeOriginal")); assertEquals("+05:30", e.getAttribute("OffsetTimeOriginal"))
     }
 
     @Test fun `an existing photo can't be replaced, and the store can't delete`() {
         val s = Store(root()); val a = newShot(1000, 0, "Classic"); s.add(a, grey); val before = s.file(a).readBytes()
-        s.add(a, IntArray(PHOTO * PHOTO) { Color.RED }); assertArrayEquals(before, s.file(a).readBytes())
+        s.add(a, IntArray(1080 * 1080) { Color.RED }); assertArrayEquals(before, s.file(a).readBytes())
         val can = Store::class.java.declaredMethods.filter { java.lang.reflect.Modifier.isPublic(it.modifiers) && !it.isSynthetic }.map { it.name }.toSet()
         assertEquals(setOf("add", "all", "file"), can)
     }
@@ -54,9 +54,10 @@ class RulesTest {
             val m = android.graphics.Matrix().apply { postRotate(-deg.toFloat()) }; val raw = Bitmap.createBitmap(up, 0, 0, 1500, 2000, m, false)
             val out = ByteArrayOutputStream(); raw.compress(Bitmap.CompressFormat.JPEG, 95, out)
             val px = cut(out.toByteArray(), deg, W, H, 1f)
-            fun near(x: Int, y: Int, c: Int) { val p = px[y * PHOTO + x]; val far = abs(Color.red(p) - Color.red(c)) + abs(Color.green(p) - Color.green(c)) + abs(Color.blue(p) - Color.blue(c)); assertTrue("$deg at $x,$y: ${Integer.toHexString(p)}", far < 60) }
+            val n = across(px); assertEquals("not enlarged, not shrunk", 1500, n)
+            fun near(x: Int, y: Int, c: Int) { val p = px[y * n + x]; val far = abs(Color.red(p) - Color.red(c)) + abs(Color.green(p) - Color.green(c)) + abs(Color.blue(p) - Color.blue(c)); assertTrue("$deg at $x,$y: ${Integer.toHexString(p)}", far < 60) }
             // the middle 1500 of 2000, so y 250 to 1750
-            near(100, 100, Color.RED); near(980, 100, Color.GREEN); near(100, 900, Color.BLUE); near(980, 900, Color.YELLOW); near(540, 1075, Color.WHITE)
+            near(138, 138, Color.RED); near(1361, 138, Color.GREEN); near(138, 1250, Color.BLUE); near(1361, 1250, Color.YELLOW); near(750, 1493, Color.WHITE)
         }
     }
 
@@ -67,16 +68,22 @@ class RulesTest {
         assertEquals("clock moved back", 1f, developed(s, s.t - 10 * DEVELOP), 0f); assertEquals(1f, developed(s, s.t + 3_600_000), 0f)
     }
 
-    // the same photo through the web version, without grain (made by a script; skipped where it hasn't run)
-    @Test fun `the films look the same as on the web`() {
-        val dir = File(System.getProperty("shots") ?: return); if (!File(dir, "web0.png").exists()) return
-        fun load(n: String) = BitmapFactory.decodeFile(File(dir, n).path).let { b -> IntArray(PHOTO * PHOTO).also { b.getPixels(it, 0, PHOTO, 0, 0, PHOTO, PHOTO) } }
-        val src = load("in.png")
-        FILMS.forEachIndexed { i, f ->
-            val a = src.copyOf(); val t0 = System.nanoTime(); develop(a, PHOTO, f, 1, 0f, 0f); val ms = (System.nanoTime() - t0) / 1_000_000; val b = load("web$i.png")
-            var sum = 0L; var most = 0; for (p in a.indices) for (sh in listOf(16, 8, 0)) { val d = abs((a[p] shr sh and 255) - (b[p] shr sh and 255)); sum += d; if (d > most) most = d }
-            println("LOOK ${f.name}: mean ${sum / 3.0 / a.size} max $most, $ms ms"); assertTrue(sum / 3.0 / a.size < 1.5)
+    // For looking at the films: every picture in <shots>/try goes through every film
+    @Test fun films() {
+        val dir = File(System.getProperty("shots") ?: return, "try")
+        for (f in dir.listFiles { x -> x.name.startsWith("in-") } ?: return) for (film in FILMS) {
+            val b = BitmapFactory.decodeFile(f.path); val n = b.width; val px = IntArray(n * n); b.getPixels(px, 0, n, 0, 0, n, n)
+            develop(px, n, film, 1)
+            File(dir, "${film.name}-${f.name}").outputStream().use { Bitmap.createBitmap(px, n, n, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
+    }
+
+    @Test fun `a full size photo keeps its detail`() {
+        val px = IntArray(PHOTO * PHOTO) { if (it % PHOTO / 2 % 2 == 0) Color.rgb(90, 90, 90) else Color.rgb(170, 170, 170) }
+        val t0 = System.nanoTime(); develop(px, PHOTO, FILMS[0], 1); println("TOOK ${(System.nanoTime() - t0) / 1_000_000} ms")
+        val y = PHOTO / 2; fun line(from: Int) = (from until PHOTO step 4).map { Color.green(px[y * PHOTO + it]) }.average()
+        assertTrue("fine lines are still there", line(2) - line(0) > 60)
+        val s = Store(root()); val shot = newShot(1000, 0, "Classic"); s.add(shot, px); assertEquals(PHOTO, BitmapFactory.decodeFile(s.file(shot).path).width)
     }
 
     @Test fun `a copy waits until the photo has developed, and is made once`() {

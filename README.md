@@ -40,7 +40,8 @@ There is no build step: any static host can serve this folder. Phones only allow
 ## Android app
 
 The `android` folder holds the native version (Kotlin, Compose, CameraX). It looks and works like the web
-version, with full photos from the phone's camera and the film looks painted on the graphics chip.
+version, with full photos from the phone's camera and the film looks painted on the graphics chip. Its photos
+are larger (up to 2160 x 2160) and sharper than the web version's, with less grain and glow.
 
     cd android
     ./gradlew testDebugUnitTest    # rules, film looks and screens, no phone needed

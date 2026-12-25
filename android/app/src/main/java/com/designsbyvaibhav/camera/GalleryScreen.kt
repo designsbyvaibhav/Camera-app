@@ -1,6 +1,5 @@
 package com.designsbyvaibhav.camera
 
-import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.activity.compose.BackHandler
@@ -71,7 +70,10 @@ private fun Print(s: State, shot: Shot, width: Float, pad: Float, text: Float, t
     val waiting = shot.id in s.waiting; val big = zoom > 1.3f; val key = shot.id + if (big) "+" else ""
     val image by produceState(cache[key] ?: cache[shot.id], key, waiting) {
         if (!waiting && cache[key] == null) withContext(Dispatchers.IO) {
-            BitmapFactory.decodeFile(s.store.file(shot).path, BitmapFactory.Options().apply { inSampleSize = if (big) 1 else 2; if (big) Unit else inPreferredConfig = Bitmap.Config.ARGB_8888 })?.asImageBitmap()
+            val path = s.store.file(shot).path; val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(path, o); o.inJustDecodeBounds = false; o.inSampleSize = 1
+            while (o.outWidth / (o.inSampleSize * 2) >= (if (big) 1080 else 540)) o.inSampleSize *= 2
+            BitmapFactory.decodeFile(path, o)?.asImageBitmap()
         }?.let { cache.put(key, it); value = it }
     }
     var p by remember(shot.id) { mutableFloatStateOf(developed(shot, clock())) }

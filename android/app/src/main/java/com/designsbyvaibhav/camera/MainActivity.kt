@@ -86,7 +86,7 @@ class MainActivity : ComponentActivity() {
         camera.take(view.width, view.height) { px ->
             if (px == null) runOnUiThread { s.shots.remove(shot); s.waiting.remove(shot.id); s.say("The camera didn’t give a picture. Please try again.") }
             else lab.execute {
-                develop(px, PHOTO, film, t)
+                develop(px, across(px), film, t)
                 var told = false
                 while (true) try { s.store.add(shot, px); break } catch (e: Exception) {
                     Log.e("Store", "not saved yet", e)

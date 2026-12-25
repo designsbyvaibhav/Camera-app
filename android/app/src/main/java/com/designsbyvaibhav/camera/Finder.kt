@@ -16,7 +16,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 
-private const val SCENE = 600 // pixels across the photo square while painting; the look is soft anyway
+private const val SCENE = 1080 // pixels across the photo square while painting
 
 // Paints the camera picture with the film look on the graphics chip. All drawing happens on its own thread.
 class Finder(private val onFirstFrame: () -> Unit) : TextureView.SurfaceTextureListener {
@@ -45,7 +45,7 @@ class Finder(private val onFirstFrame: () -> Unit) : TextureView.SurfaceTextureL
     private val st = FloatArray(16)
 
     private lateinit var camera: Program; private lateinit var shrink: Program; private lateinit var look: Program
-    private val scene = Target(); private val low = Target(); private val small = Target(); private val dot = Target(); private val glow = Target(); private val still1080 = Target()
+    private val scene = Target(); private val low = Target(); private val small = Target(); private val dot = Target(); private val glow = Target(); private val spare = Target()
     private var noise = 0; private var shiftX = 0f; private var shiftY = 0f; private var shiftAt = 0L
     private val quad = floats(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)
 
@@ -113,16 +113,16 @@ class Finder(private val onFirstFrame: () -> Unit) : TextureView.SurfaceTextureL
         fun size(across: Int) = max(1, (W * across / s.w).roundToInt()) to max(1, (H * across / s.w).roundToInt())
         val (sw, sh) = size(SCENE)
         camera(scene, sw, sh, seen(w, h, W.toFloat(), H.toFloat(), zoom), false)
-        size(DETAIL).let { shrink(scene, low, it.first, it.second) }
+        size(324).let { shrink(scene, low, it.first, it.second) }
         size(108).let { shrink(low, small, it.first, it.second) }
         size(27).let { shrink(small, dot, it.first, it.second, 1f) }
         size(108).let { shrink(dot, glow, it.first, it.second) }
 
         current(out)
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0); GLES20.glViewport(0, 0, W, H); look.use()
-        scene.bind(0); low.bind(1); glow.bind(2)
-        GLES20.glActiveTexture(GLES20.GL_TEXTURE3); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, noise)
-        for ((i, k) in arrayOf("scene", "low", "glow", "noise").withIndex()) GLES20.glUniform1i(look[k], i)
+        scene.bind(0); glow.bind(1)
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE2); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, noise)
+        for ((i, k) in arrayOf("scene", "glow", "noise").withIndex()) GLES20.glUniform1i(look[k], i)
         GLES20.glUniform4f(look["box"], s.x / W, s.y / H, s.w / W, s.h / H)
         val now = SystemClock.uptimeMillis()
         if (!still && now - shiftAt > GRAIN_MOVES) { shiftAt = now; shiftX = Random.nextFloat(); shiftY = Random.nextFloat() }
@@ -131,7 +131,7 @@ class Finder(private val onFirstFrame: () -> Unit) : TextureView.SurfaceTextureL
         fun colours(name: String, f: (Film) -> FloatArray) = GLES20.glUniform3fv(look[name], 2, FloatArray(6) { f(two[it / 3])[it % 3] / 255 }, 0)
         colours("blacks") { it.black }; colours("whites") { it.white }; colours("leaks") { it.leak }
         GLES20.glUniform3fv(look["look"], 2, two.flatMap { listOf(it.sat, it.edge, it.leakAlpha) }.toFloatArray(), 0)
-        GLES20.glUniform4f(look["lens"], SOFT, GLOW, S_CURVE, 0f); GLES20.glUniform2f(look["grain"], GRAIN / 255, GRAINS / 512f)
+        GLES20.glUniform2f(look["lens"], GLOW, S_CURVE); GLES20.glUniform2f(look["grain"], GRAIN / 255, GRAINS / 512f)
         paint()
         val shown = EGL14.eglSwapBuffers(display, out)
         current(idle)
@@ -145,10 +145,10 @@ class Finder(private val onFirstFrame: () -> Unit) : TextureView.SurfaceTextureL
             var px: IntArray? = null
             guard {
                 if (ready && W > 0) {
-                    camera(still1080, PHOTO, PHOTO, shot(w, h, W.toFloat(), H.toFloat(), zoom), true)
-                    val b = ByteBuffer.allocateDirect(PHOTO * PHOTO * 4).order(ByteOrder.BIG_ENDIAN)
-                    GLES20.glReadPixels(0, 0, PHOTO, PHOTO, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, b)
-                    val v = IntArray(PHOTO * PHOTO); b.asIntBuffer().get(v)
+                    camera(spare, SMALLEST, SMALLEST, shot(w, h, W.toFloat(), H.toFloat(), zoom), true)
+                    val b = ByteBuffer.allocateDirect(SMALLEST * SMALLEST * 4).order(ByteOrder.BIG_ENDIAN)
+                    GLES20.glReadPixels(0, 0, SMALLEST, SMALLEST, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, b)
+                    val v = IntArray(SMALLEST * SMALLEST); b.asIntBuffer().get(v)
                     for (i in v.indices) v[i] = v[i] ushr 8 or (255 shl 24)
                     px = v
                 }

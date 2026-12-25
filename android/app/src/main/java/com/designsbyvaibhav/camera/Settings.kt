@@ -3,11 +3,13 @@ package com.designsbyvaibhav.camera
 import androidx.compose.ui.graphics.Color
 
 // Everything that is likely to be tuned: colours, sizes, timings and film looks. Sizes are in dp.
-// The numbers match js/settings.js and styles.css of the web version.
+// The numbers match js/settings.js and styles.css of the web version, except that photos here are
+// sharper and have less grain (decided after trying it on a phone).
 
 const val DEVELOP = 120_000L // how long a photo develops, in ms, from the moment it was taken
-const val PHOTO = 1080 // every photo is saved at this size
-const val QUALITY = 88
+const val PHOTO = 2160 // photos are saved at up to this size, and never enlarged beyond what the camera saw
+const val SMALLEST = 1080 // or this, when the camera gives less
+const val QUALITY = 95
 const val SQUARE_AT = .42f // where the photo square sits in the leftover height of the viewfinder
 
 // Colours are 0..255. edge: darkening towards the edges. leak: light in the top left corner
@@ -23,12 +25,10 @@ val FILMS = listOf(
 val Film.leakAlpha get() = if (name == "Mono") 48 / 255f else 56 / 255f
 
 const val S_CURVE = .45f
-const val SOFT = .9f // how much of the fine detail is blurred
-const val DETAIL = 300 // how small that blur is, in lines across the photo
-const val GLOW = .4f // how far light spills out of bright areas
-const val GRAIN = 26f // film grain, and how many grains fit across the photo
-const val GRAINS = 540
-const val FINE = 12f // very fine noise, in the saved photo only
+const val GLOW = .2f // how far light spills out of bright areas
+const val GRAIN = 9f // film grain, and how many grains fit across the photo
+const val GRAINS = 1080
+const val FINE = 4f // very fine noise, in the saved photo only
 const val GRAIN_MOVES = 80L // the grain in the viewfinder moves every so many ms
 
 val ZOOMS = floatArrayOf(1f, 1.25f, 1.5f, 2f, 2.5f, 3f)
