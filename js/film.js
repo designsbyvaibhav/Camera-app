@@ -49,10 +49,10 @@ function shrink(c, from, w, h) {
   c.imageSmoothingQuality = 'high'; c.drawImage(from, 0, 0, w, h);
   return c.canvas;
 }
-function lens(c, W, H, soften) {
-  const n = Math.min(W, H), [a, b, g] = small, { soft, detail, glow } = LENS;
+function lens(c, W, H, { soft, detail }) {
+  const n = Math.min(W, H), [a, b, g] = small, { glow } = LENS;
   c.save(); c.imageSmoothingQuality = 'high';
-  if (soften && soft) {
+  if (soft) {
     c.globalAlpha = soft; c.drawImage(shrink(a, c.canvas, W * detail / n, H * detail / n), 0, 0, W, H);
   }
   if (glow) {
@@ -66,13 +66,13 @@ function lens(c, W, H, soften) {
 }
 
 // What the lens sees, before any film: the pixels to paint from.
-// src: [element, x, y, width, height] of the part to draw
+// src: [element, x, y, width, height] of the part to draw; blur: LENS.photo or LENS.finder
 const plate = document.createElement('canvas');
-export function expose(src, W, H, soften) {
+export function expose(src, W, H, blur) {
   if (plate.width !== W || plate.height !== H) { plate.width = W; plate.height = H }
   const c = plate.getContext('2d', { willReadFrequently: true });
   c.drawImage(...src, 0, 0, W, H);
-  lens(c, W, H, soften);
+  lens(c, W, H, blur);
   return c.getImageData(0, 0, W, H);
 }
 
@@ -109,7 +109,7 @@ export function paint(cv, seen, film, grain) {
 // storage before the press handler returns, in case the phone is locked straight after.
 const sheet = document.createElement('canvas');
 export function bake(src, film) {
-  paint(sheet, expose(src, PHOTO.size, PHOTO.size, true), film, { amount: GRAIN.photo, clump: PHOTO.size / 540, from: somewhere(), fine: PHOTO.grain });
+  paint(sheet, expose(src, PHOTO.size, PHOTO.size, LENS.photo), film, { amount: GRAIN.photo, clump: PHOTO.size / 540, from: somewhere(), fine: PHOTO.grain });
   const bytes = atob(sheet.toDataURL('image/jpeg', PHOTO.quality).split(',')[1]);
   return new Blob([Uint8Array.from(bytes, c => c.charCodeAt(0))], { type: 'image/jpeg' });
 }

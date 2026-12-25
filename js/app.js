@@ -1,5 +1,5 @@
 // The camera screen: viewfinder, films, zoom and shutter.
-import { FILMS, GRAIN, SQUARE_AT, FINDER, ZOOM, SWIPE, NAME_SHOWS, TOAST_SHOWS, FLY } from './settings.js';
+import { FILMS, GRAIN, LENS, SQUARE_AT, FINDER, ZOOM, SWIPE, NAME_SHOWS, TOAST_SHOWS, FLY } from './settings.js';
 import { expose, paint, bake, somewhere } from './film.js';
 import * as store from './store.js';
 import * as camera from './camera.js';
@@ -46,7 +46,7 @@ function finder() {
   const t = performance.now();
   if (!still.matches && t - grainAt > GRAIN.moves) { grainAt = t; grainFrom = somewhere() }
   const grain = { amount: GRAIN.finder, clump: 1, from: grainFrom };
-  const seen = expose(c.full, w, h, false);
+  const seen = expose(c.full, w, h, LENS.finder);
   paint($('scene'), seen, film, grain);
   if (peek) paint($('peek'), seen, peek, grain);
 }
