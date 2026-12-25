@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Camera app</title>
+<meta name="description" content="Take instant photos that develop slowly and stay with you.">
+<meta name="theme-color" content="#f6f6f8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Camera app">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preload" href="fonts/barlow-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<main class="phone" id="phone">
+  <section class="screen" id="cam" aria-label="Camera">
+    <div id="glass">
+      <div id="finder"><canvas id="scene" role="img" aria-label="Camera. Swipe left or right to change the film."></canvas><canvas id="peek" aria-hidden="true"></canvas><div id="sq"></div><div id="flash"></div><p id="name" aria-hidden="true"></p></div>
+      <fieldset id="films" aria-label="Film"></fieldset>
+    </div>
+    <div id="panel">
+      <button id="open" aria-label="Open the gallery"><svg width="32" height="32" viewBox="0 0 24 24" style="stroke-width:1.5"><rect x="7" y="3.500" width="13.500" height="13.500" rx="2"/><path d="M16.500 20.500H5.500a2 2 0 0 1-2-2v-11M7.500 14.500l4-4 3.200 3.200 1.800-1.700 3.500 3.300"/><circle cx="16.300" cy="7.800" r="1"/></svg></button>
+      <button id="shut" aria-label="Take a Polaroid"></button>
+      <div id="zoom">
+        <button id="in" aria-label="Zoom in"><svg width="22" height="22" viewBox="0 0 24 24" style="stroke-width:2"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button id="out" aria-label="Zoom out"><svg width="22" height="22" viewBox="0 0 24 24" style="stroke-width:2"><path d="M5 12h14"/></svg></button>
+      </div>
+    </div>
+  </section>
+  <section class="screen" id="gal" aria-label="Gallery">
+    <h1 id="month"></h1>
+    <div id="roll"><ul id="list" hidden></ul><div id="cards" hidden></div>
+      <div id="empty" hidden><button class="print" id="first" aria-label="Take your first Polaroid"><span class="pic"><svg width="44" height="44" viewBox="0 0 24 24" style="stroke-width:1.2"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg></span><span class="ink">Take your first one</span></button></div></div>
+    <div id="bar"><button id="back" aria-label="Back to camera"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg></button>
+    <fieldset id="views" aria-label="Gallery view">
+      <label title="Timeline"><input type="radio" name="v" id="v-time" value="time" aria-label="Timeline" autocomplete="off" checked><span><svg width="24" height="24" viewBox="0 0 24 24"><path d="M5 3v18"/><rect x="10" y="3" width="8" height="7" rx="1.2" transform="rotate(-6 14 6)"/><rect x="11.500" y="14" width="8" height="7" rx="1.2" transform="rotate(6 15 17)"/></svg></span></label>
+      <label title="Cards"><input type="radio" name="v" id="v-cards" value="cards" aria-label="Cards" autocomplete="off"><span><svg width="24" height="24" viewBox="0 0 24 24"><rect x="3.500" y="4" width="17" height="7" rx="1.6"/><rect x="3.500" y="14" width="17" height="7" rx="1.6"/><path d="M9 4v7M9 14v7"/></svg></span></label>
+    </fieldset></div>
+  </section>
+  <video id="vid" playsinline muted style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"></video>
+  <div id="fly"></div>
+  <div id="toast" role="status"></div>
+</main>
+</body>
+</html>

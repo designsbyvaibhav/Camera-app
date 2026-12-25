@@ -1,0 +1,167 @@
+// End-to-end checks in Chromium with a fake camera: node --test tests/*.mjs
+import { describe, test as check, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { mkdtemp, readFile, readdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { serve } from '../serve.mjs';
+const { chromium } = createRequire(import.meta.url)('playwright');
+
+let URL_;
+const opened = [];
+const test = (name, f) => check(name, { timeout: 40000 }, f);
+const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
+let server;
+before(async () => { server = await serve(0); URL_ = `http://localhost:${server.address().port}/` });
+after(async () => { await Promise.all(opened.map(c => c.close().catch(() => {}))); server.close(); server.closeAllConnections() });
+
+const launch = async (opts = {}, dir) => {
+  dir ??= await mkdtemp(join(tmpdir(), 'camera-app-'));
+  const c = await chromium.launchPersistentContext(dir, {
+    ...PHONE, permissions: ['camera'],
+    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+    ...opts,
+  });
+  opened.push(c);
+  const p = c.pages()[0] ?? await c.newPage();
+  const errors = []; p.on('pageerror', e => errors.push(e)); p.on('console', m => { if (m.type() === 'error') errors.push(m.text()) });
+  // headless Chromium can't show the question, so answer it the way a refusal does
+  if (opts.deny) await p.addInitScript(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Permission denied', 'NotAllowedError') } });
+  await p.goto(URL_);
+  return { c, p, dir, errors };
+};
+const ready = p => p.waitForFunction(() => document.getElementById('scene').width > 300);
+const stored = p => p.evaluate(async () => {
+  const s = await import('./js/store.js'), all = await s.all();
+  return Promise.all(all.map(async x => { const b = await createImageBitmap(x.blob); return { t: x.t, film: x.film, w: b.width, h: b.height, type: x.blob.type } }));
+});
+const swipe = async (p, d) => { await p.mouse.move(195, 250); await p.mouse.down(); await p.mouse.move(195 + d / 2, 250); await p.mouse.move(195 + d, 250); await p.mouse.up(); await p.waitForTimeout(300) };
+const film = p => p.evaluate(() => document.querySelector('[name=film]:checked').value);
+
+// each test has its own browser, so they can run side by side
+describe('app', { concurrency: 3 }, () => {
+
+test('opens on the camera, shows the film name once, gallery starts with one empty Polaroid', async () => {
+  const { c, p, errors } = await launch(); await ready(p);
+  assert.equal(await p.textContent('#name'), 'Classic');
+  await p.waitForFunction(() => !document.querySelector('#name.on'));
+  await p.click('#open');
+  await p.waitForSelector('#empty'); assert.ok(!await p.isVisible('#views'));
+  await p.waitForTimeout(700); await p.click('#first');
+  assert.equal(await p.evaluate(() => document.querySelector('.gal')), null);
+  assert.deepEqual(errors, []); await c.close();
+});
+
+test('several quick shots are all saved as 1080 squares and survive a restart', async () => {
+  let { c, p, dir, errors } = await launch(); await ready(p);
+  await p.evaluate(() => { for (let i = 0; i < 5; i++) document.getElementById('shut').click() });
+  await p.waitForTimeout(300);
+  let all = await stored(p);
+  assert.equal(all.length, 5);
+  for (const s of all) assert.deepEqual([s.w, s.h, s.type], [1080, 1080, 'image/jpeg']);
+  assert.deepEqual(errors, []); await c.close();
+  ({ c, p } = await launch({}, dir)); await ready(p);
+  assert.equal((await stored(p)).length, 5);
+  await p.click('#open'); assert.equal(await p.locator('#list .print').count(), 5);
+  assert.equal(await p.locator('#list .day').count(), 1);
+  await c.close();
+});
+
+test('a photo is kept when the page goes away in the same moment as the press', async () => {
+  const { c, p } = await launch(); await ready(p);
+  for (let i = 1; i <= 5; i++) {
+    await p.evaluate(() => { document.getElementById('shut').click(); location.href = 'about:blank' }).catch(() => {});
+    await p.waitForURL('about:blank'); await p.goto(URL_); await ready(p);
+    assert.equal((await stored(p)).length, i);
+  }
+  await c.close();
+});
+
+test('films: swipe left for next, right for previous, short swipes do nothing, stops at the ends', async () => {
+  const { c, p } = await launch(); await ready(p);
+  await swipe(p, 100); assert.equal(await film(p), 'Classic');
+  await swipe(p, -40); assert.equal(await film(p), 'Classic');
+  for (const f of ['Sunny', 'Cool', 'Mono', 'Mono']) { await swipe(p, -100); assert.equal(await film(p), f) }
+  await p.click('#shut'); await p.waitForTimeout(200);
+  assert.equal((await stored(p))[0].film, 'Mono');
+  await swipe(p, 100); assert.equal(await film(p), 'Cool');
+  // the shutter works while the new film is still sliding in, and uses it
+  await p.mouse.move(195, 250); await p.mouse.down(); await p.mouse.move(295, 250); await p.mouse.up();
+  await p.evaluate(() => document.getElementById('shut').click()); await p.waitForTimeout(300);
+  assert.equal((await stored(p)).sort((a, b) => b.t - a.t)[0].film, 'Sunny');
+  await c.close();
+});
+
+test('zoom steps, holding keeps going, stops at 3', async () => {
+  const { c, p } = await launch(); await ready(p);
+  await p.click('#in'); assert.equal(await p.textContent('#name'), '1.25×');
+  await p.hover('#in'); await p.mouse.down(); await p.waitForTimeout(1900); await p.mouse.up();
+  assert.equal(await p.textContent('#name'), '3×');
+  assert.equal(await p.getAttribute('#in', 'aria-disabled'), 'true');
+  await c.close();
+});
+
+test('developing is counted from the shot, also while the app is closed', async () => {
+  const { c, p } = await launch(); await ready(p);
+  await p.evaluate(async () => {
+    const s = await import('./js/store.js'), cv = document.createElement('canvas'); cv.width = cv.height = 8;
+    const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg'));
+    for (const [id, ago] of [['a', 0], ['b', 65], ['c', 100], ['d', 113], ['e', 3600]]) await s.add({ id, t: Date.now() - ago * 1000, film: 'Classic', offset: 0, blob });
+  });
+  await p.reload(); await ready(p); await p.click('#open');
+  const t = await p.locator('#list .ink').allTextContents();
+  assert.deepEqual([t[0], t[1], t[3]], ['2 min left', '60 sec left', 'Almost there']); assert.match(t[2], /^20 sec left$/); assert.match(t[4], /^\d+:\d\d [ap]m$/);
+  await p.waitForTimeout(9000);
+  assert.equal(await p.locator('#list .dev').count(), 3);
+  assert.match((await p.locator('#list .ink').allTextContents())[3], /^\d+:\d\d [ap]m$/);
+  await p.waitForTimeout(100); await p.locator('#v-cards').check({ force: true });
+  assert.equal(await p.locator('#cards .dev').count(), 3); assert.equal(await p.locator('#cards .card').count(), 5);
+  await c.close();
+});
+
+test('camera refused: says so, and the shutter saves nothing', async () => {
+  const { c, p } = await launch({ deny: true });
+  await p.waitForSelector('#toast.on');
+  assert.match(await p.textContent('#toast'), /camera is off/i);
+  await p.click('#shut'); await p.waitForTimeout(200);
+  assert.equal((await stored(p)).length, 0);
+  await c.close();
+});
+
+test('a failed save is kept and tried again', async () => {
+  const { c, p } = await launch(); await ready(p);
+  await p.evaluate(() => { const o = IDBObjectStore.prototype.add; let n = 0; IDBObjectStore.prototype.add = function (x) { if (!n++) throw new DOMException('full', 'QuotaExceededError'); return o.call(this, x) }; document.getElementById('shut').click() });
+  await p.waitForSelector('#toast.on'); await p.waitForTimeout(5500);
+  assert.equal((await stored(p)).length, 1);
+  await c.close();
+});
+
+test('opens without internet', async () => {
+  const { c, p } = await launch(); await p.evaluate(() => navigator.serviceWorker.ready);
+  await c.setOffline(true); await p.reload(); await ready(p);
+  await p.evaluate(() => document.fonts.load('600 20px "Barlow Condensed"'));
+  await c.close();
+});
+
+for (const [name, w, h] of [['tall phone', 360, 900], ['short phone', 360, 560], ['tablet', 820, 1180], ['phone on its side', 844, 390]])
+  test(`the photo square is a true square inside the glass: ${name}`, async () => {
+    const { c, p } = await launch({ viewport: { width: w, height: h } }); await ready(p);
+    const [f, s] = await p.evaluate(() => ['finder', 'sq'].map(i => { const r = document.getElementById(i).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } }));
+    assert.ok(Math.abs(s.w - s.h) < .1); assert.ok(Math.abs(s.w - Math.min(f.w, f.h)) < 1);
+    assert.ok(Math.abs(s.y - f.y - (f.h - s.h) * .42) < 1);
+    assert.ok(f.w > w * .8, 'fills the screen');
+    await p.click('#shut'); await p.waitForTimeout(200);
+    assert.deepEqual((await stored(p)).map(x => [x.w, x.h]), [[1080, 1080]]);
+    await c.close();
+  });
+
+test('no code can delete or overwrite a photo', async () => {
+  const root = new URL('../', import.meta.url);
+  for (const f of ['sw.js', ...(await readdir(new URL('js/', root))).map(f => 'js/' + f)]) {
+    const code = await readFile(new URL(f, root), 'utf8');
+    assert.doesNotMatch(code, /deleteDatabase|deleteObjectStore|objectStore\([^)]*\)\.(delete|clear|put)|cursor\.(delete|update)/, f);
+  }
+});
+
+});

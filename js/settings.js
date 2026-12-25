@@ -1,0 +1,31 @@
+// Everything about behaviour that is likely to be tuned. Colours and sizes are in :root in styles.css.
+
+// how long a photo takes to develop, in ms, counted from the moment it was taken
+export const DEVELOP = 120000;
+
+// every photo is saved at this size, whatever the phone
+export const PHOTO = { size: 1080, quality: .88, grain: 12 };
+
+// each film: saturation, faded blacks, tinted whites, edge darkening, light leak in the top left corner
+export const FILMS = {
+  Classic: { sat: .86, black: [34, 32, 40], white: [252, 246, 228], edge: .16, leak: '#ffd9a838' },
+  Sunny: { sat: 1.02, black: [48, 28, 24], white: [255, 240, 200], edge: .12, leak: '#ffd9a838' },
+  Cool: { sat: .74, black: [26, 38, 54], white: [236, 246, 244], edge: .16, leak: '#d8f0ff38' },
+  Mono: { sat: 0, black: [32, 31, 33], white: [246, 245, 242], edge: .2, leak: '#ffffff30' },
+};
+export const S_CURVE = .45;
+
+// where the photo square sits in the leftover height of the viewfinder
+export const SQUARE_AT = .42;
+// the viewfinder is painted at about this many pixels, and at most once per this many ms
+export const FINDER = { pixels: 300000, every: 30 };
+
+export const ZOOM = { levels: [1, 1.25, 1.5, 2, 2.5, 3], glide: 200, repeat: 340 };
+export const SWIPE = { confirm: 44, settle: 220 };
+export const NAME_SHOWS = 1100;
+export const TOAST_SHOWS = 4200;
+export const FLY = { delay: 110, duration: 560 };
+
+// the casual look of the timeline: resting tilt in degrees and sideways offset in px
+export const TILTS = [-3, 2.5, -1.5, 3.5, -4, 2, -2.5, 3];
+export const OFFSETS = [4, 26, 0, 18, 30, 6, 22, 10];

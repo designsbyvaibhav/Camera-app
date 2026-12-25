@@ -1,0 +1,148 @@
+@font-face{font-family:"Inter";font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:500;font-display:swap;src:url(fonts/inter-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:600;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:500;font-display:swap;src:url(fonts/barlow-condensed-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(fonts/barlow-condensed-latin-600-normal.woff2) format("woff2")}
+
+:root{
+  color-scheme:light;
+  /* text and the one accent */
+  --ink:#2a2a2f;--mute:#6f6f78;--line:#d3d3da;--hot:#d5342a;
+  --num:"Barlow Condensed","Arial Narrow",sans-serif;
+  /* camera body and keys */
+  --body:linear-gradient(155deg,#f6f6f8,#ececf0 62%,#dfe0e6);
+  --clay:#ececf0;
+  --dip:linear-gradient(140deg,#dadce4,#e8e9ee 45%,#f5f5f8);
+  --dip-sh:inset 3px 4px 8px #9ea2b138,inset -3px -4px 7px #ffffffb3;
+  --press:#a9adbc33;
+  --press-sh:inset 4px 5px 10px #868b9c66,inset -2px -3px 6px #ffffff80;
+  --key:min(104px,14.5cqh,27cqw);   /* height of the three keys on the camera */
+  --panel:min(176px,24.5cqh);       /* height of the row they sit in */
+  --soft:62px;                      /* height of the floating keys in the gallery */
+  /* viewfinder and prints */
+  --dim:#0b0b0da3;                  /* over the picture outside the photo square */
+  --undeveloped:#3d4247;--wash:#8b8a76;
+  --sh:0 1px 2px #2a2a3a14,0 22px 34px -14px #2a2a3a47;
+  /* timings (the rest are in js/settings.js) */
+  --t-blink:.26s;--t-slide:.55s;
+  /* notches and gesture bars */
+  --top:env(safe-area-inset-top,0px);--bottom:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+[hidden]{display:none!important}
+body{touch-action:manipulation;-webkit-touch-callout:none;background:#d6d6d8;color:var(--ink);font:400 16px/1.4 Inter,system-ui,sans-serif;overflow:hidden;display:grid;place-items:center}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:2px solid var(--hot);outline-offset:4px}
+.phone{position:relative;width:100%;height:100%;overflow:hidden;background:#f6f6f8;user-select:none;-webkit-user-select:none;container-type:size}
+/* on a computer the app sits in a phone; on phones and tablets it fills the screen */
+@media(min-width:600px) and (hover:hover) and (pointer:fine){.phone{width:min(400px,92vw);height:min(850px,calc(100% - 40px));border-radius:46px;box-shadow:0 0 0 9px #050506,0 0 0 10px #55555a,0 0 0 14px #b9b9bd,0 0 0 15px #8b8b90,0 50px 70px -16px #1c1c1f80}}
+.screen{position:absolute;inset:0;background:linear-gradient(#fcfcfd,#eeeef2);transition:transform var(--t-slide) cubic-bezier(.3,.9,.3,1),visibility var(--t-slide)}
+svg{display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+/* print: one object, used everywhere */
+.print{display:block;background:#fff;padding:min(5%,16px) min(5%,16px) 0;border-radius:8px;box-shadow:var(--sh)}
+.pic{position:relative;display:block;aspect-ratio:1;overflow:hidden;border-radius:4px;background:var(--undeveloped)}
+.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ink{display:block;text-align:center;font:500 17px/1 var(--num);padding:15px 0 17px;color:var(--mute);white-space:nowrap}
+
+/* developing: starts dark, the picture comes up slowly under a milky wash */
+.pic i{position:absolute;inset:0;background:var(--wash);opacity:0}
+.dev img{animation:dev var(--d) var(--w) linear both}.dev .pic i{animation:wash var(--d) var(--w) linear both}
+@keyframes dev{0%,12%{opacity:0}45%{opacity:.22}75%{opacity:.6}100%{opacity:1}}
+@keyframes wash{0%,6%{opacity:0}35%{opacity:.4}75%{opacity:.28}100%{opacity:0}}
+.dev .ink{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--ink);font-variant-numeric:tabular-nums}
+.dev .ink svg{flex:none;margin:-3px 0;transform:rotate(-90deg);stroke-width:2.6;stroke-linecap:butt}
+.ring0{stroke:#dcdce1}.ring1{stroke:var(--ink);transition:stroke-dashoffset 1s linear}
+
+/* camera body */
+#cam{--d:var(--key);--r:calc(var(--d)*.2);display:flex;flex-direction:column;padding:calc(9px + var(--top)) 9px 0;--k:var(--panel);color:var(--ink);background:var(--body);box-shadow:inset 0 0 0 1px #fff,inset 0 -6px 12px #a9a9b033}
+.gal #cam{transform:translateY(-22%)}
+#glass{position:relative;flex:1;padding:13px;border-radius:38px;background:linear-gradient(160deg,#1b1b1d,#050506 22%,#000);box-shadow:0 0 0 1px #c3c3c7,0 0 0 2.5px #fff,0 0 0 3.5px #dadadd,inset 0 1px 0 #ffffff2e}
+#finder{position:relative;width:100%;height:100%;overflow:hidden;border-radius:25px;background:#1b1b1f;touch-action:pan-y;cursor:grab}
+#finder canvas{position:absolute;inset:0;width:100%;height:100%}
+/* the bright square is the photo; the camera picture around it is dimmed */
+#sq{position:absolute;pointer-events:none;box-shadow:0 0 0 1200px var(--dim)}
+/* the shutter closes and opens */
+#flash{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
+.pop{animation:pop var(--t-blink) linear}@keyframes pop{0%,55%{opacity:1}100%{opacity:0}}
+/* the shutter is the hero; gallery and zoom sit flat and quiet beside it */
+#panel{flex:none;height:calc(var(--k) + var(--bottom));display:grid;grid-template-columns:1fr auto 1fr;align-items:center;justify-items:center;padding-bottom:calc(6px + var(--bottom))}
+/* the body swells up around the shutter, then dips in under your thumb. Light comes from the top left */
+#shut{position:relative;width:var(--d);height:var(--d);border-radius:50%;background:var(--clay);box-shadow:-9px -11px 22px 3px #fff,13px 17px 28px 1px #9a9eaea6,5px 7px 11px #a3a7b67a}
+#shut::before,#shut::after{content:"";position:absolute;inset:3px;border-radius:50%;filter:blur(1.6px)}
+#shut::before{background:linear-gradient(140deg,#aeb2c0 6%,#cdd0d9 36%,#e9eaef 62%,#fdfdff 90%);box-shadow:inset 5px 7px 12px #8f94a566,inset -6px -8px 12px #fff}
+/* pressed: the dip gets deeper and the swell sinks */
+#shut::after{background:linear-gradient(140deg,#9398a9 4%,#b9bdc9 40%,#d9dbe2 70%,#f0f1f5 94%);box-shadow:inset 8px 11px 18px #7b8094a6,inset -4px -5px 9px #ffffffb0;opacity:0;transition:opacity .22s}
+#shut:active::after{opacity:1;transition-duration:.06s}
+#shut:focus-visible{outline-offset:7px}
+/* gallery and zoom: the same material, a much shallower dip, no outline */
+#open,#zoom{position:relative;width:var(--d);height:var(--d);border-radius:var(--r);background:var(--clay);box-shadow:-5px -6px 13px 1px #ffffffd9,6px 8px 15px #9a9eae4d;color:#74747c}
+#open::before,#zoom::before{content:"";position:absolute;inset:2px;border-radius:var(--r);filter:blur(1.4px);background:var(--dip);box-shadow:var(--dip-sh)}
+#open{display:grid;place-items:center}
+#zoom{display:grid;grid-template-rows:1fr 1fr}
+/* a soft groove between + and - */
+#zoom::after{content:"";position:absolute;left:18%;right:18%;top:50%;height:2px;margin-top:-1px;border-radius:2px;background:linear-gradient(#c3c6d1,#fff)}
+#open svg,#zoom svg{position:relative}
+#zoom button{position:relative;display:grid;place-items:center;border-radius:var(--r) var(--r) 6px 6px;transition:box-shadow .2s,background .2s}
+#zoom button+button{border-radius:6px 6px var(--r) var(--r)}
+#open::after{content:"";position:absolute;inset:0;border-radius:var(--r);transition:box-shadow .2s,background .2s}
+#open:active::after,#zoom button:active{background:var(--press);box-shadow:var(--press-sh);transition-duration:.05s}
+#zoom button:focus-visible{outline-offset:-8px;border-radius:14px}
+#zoom button[aria-disabled=true] svg{opacity:.35}
+/* films: swipe the viewfinder. The name shows on the glass for a moment, then goes */
+#films{position:absolute;width:1px;height:1px;margin:0;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#finder:has(~ #films :focus-visible){outline:2px solid #fff}
+#name{position:absolute;z-index:1;left:0;right:0;bottom:22px;margin:0;text-align:center;font:600 24px/1 var(--num);color:#fff;text-shadow:0 1px 8px #000b;opacity:0;transition:opacity .45s;pointer-events:none}
+#name.on{opacity:1;transition-duration:.12s}
+
+/* a shot is saved without showing it: a blank print shrinks into the gallery key */
+#fly{position:absolute;z-index:4;pointer-events:none;visibility:hidden;background:#fff;border-radius:7px;box-shadow:0 14px 26px -6px #0009}
+#fly::before{content:"";position:absolute;inset:6% 6% 21%;border-radius:2px;background:var(--undeveloped)}
+.got{animation:got .45s .4s ease-out}
+@keyframes got{0%,100%{transform:none}35%{transform:scale(.94)}}
+.got svg{animation:gotc .9s ease-out}@keyframes gotc{0%,60%{color:#2a2a2f}}
+
+/* gallery */
+#gal{background:var(--body);transform:translateY(100%);visibility:hidden}
+.gal #gal{transform:none;visibility:visible}
+#month{position:absolute;z-index:2;inset:0 0 auto;margin:0;padding:calc(28px + var(--top)) 0 26px;text-align:center;font:600 21px/1.1 var(--num);background:linear-gradient(#f5f5f7 62%,#f5f5f700);pointer-events:none}
+#roll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding:calc(98px + var(--top)) 0 calc(130px + var(--bottom));overscroll-behavior:contain}
+#list{position:relative;list-style:none;margin:0;padding:0 14px 0 0}
+#list::before{content:"";position:absolute;left:79px;top:0;bottom:0;width:1px;background:var(--line)}
+#list li{position:relative;padding-left:102px;margin-bottom:4px}
+#list li.day{margin-top:46px}#list li.day:first-child{margin-top:0}
+.date{position:absolute;left:0;top:14px;width:62px;text-align:right;font:600 38px/.9 var(--num)}
+.date small,.wd{display:block;font:500 15px/1 var(--num);color:var(--mute);margin-top:7px}
+.now{color:var(--hot)}
+.day::before{content:"";position:absolute;left:76px;top:28px;width:7px;height:7px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 5px #f2f2f5}
+.day:has(.now)::before{background:var(--hot)}
+#list .print{width:min(222px,86%)}
+#cards{padding:0 20px}
+.card{display:grid;grid-template-columns:86px minmax(0,1fr);background:#fff;border-radius:14px;overflow:hidden;margin-bottom:16px;box-shadow:0 1px 2px #2a2a3a0f,0 14px 24px -14px #2a2a3a38}
+.card>div{display:grid;align-content:center;justify-items:center}
+.card b{font:600 44px/.9 var(--num)}
+.card .shelf{background:#e6e7ec;padding:20px 0 22px}
+.card .print{width:min(178px,78%);box-shadow:0 1px 2px #2a2a3a14,0 12px 18px -9px #2a2a3a4d}
+.card .ink{font-size:16px;padding:12px 0 14px}
+#empty{height:100%;display:grid;place-content:center;justify-items:center}
+#empty .print{width:230px}#empty .pic{background:#f0f0f3;display:grid;place-items:center;color:#a5a5af}
+/* no bar: two soft keys rest in the corners, photos run the full screen behind them */
+#bar{position:absolute;inset:auto 20px calc(24px + var(--bottom));display:flex;justify-content:space-between;pointer-events:none}
+#back,#views{--r:18px;position:relative;height:var(--soft);border-radius:var(--r);background:var(--clay);box-shadow:0 1px 2px #4a4d5a40,0 12px 22px -2px #4a4d5a66,inset 0 0 0 1px #fff;color:#6c6c74;pointer-events:auto}
+#back::before,#views::before{content:"";position:absolute;inset:2px;border-radius:var(--r);filter:blur(1.4px);background:var(--dip);box-shadow:var(--dip-sh)}
+#back{width:var(--soft);display:grid;place-items:center}
+#back svg,#views svg{position:relative}
+#back::after{content:"";position:absolute;inset:0;border-radius:var(--r);transition:.2s}
+#back:active::after{background:var(--press);box-shadow:var(--press-sh);transition-duration:.05s}
+#views{display:flex;width:128px;padding:0;border:0;margin:0}
+#views::after{content:"";position:absolute;top:18%;bottom:18%;left:50%;width:2px;margin-left:-1px;border-radius:2px;background:linear-gradient(90deg,#c3c6d1,#fff)}
+#views label{position:relative;flex:1;cursor:pointer}#views input{position:absolute;opacity:0}
+/* the chosen view stays pressed in */
+#views span{display:grid;place-items:center;height:var(--soft);border-radius:var(--r) 7px 7px var(--r);transition:.2s}
+#views label+label span{border-radius:7px var(--r) var(--r) 7px}
+#views :checked+span{color:#2a2a2f;background:#a9adbc47;box-shadow:inset 5px 6px 11px #868b9c80,inset -3px -4px 7px #ffffff99}
+#views :focus-visible+span{outline:2px solid var(--hot);outline-offset:-5px}
+#toast{position:absolute;z-index:9;left:38px;right:38px;top:calc(38px + var(--top));padding:14px 18px;border-radius:14px;background:var(--ink);color:#fff;font-size:15px;text-align:center;opacity:0;transform:translateY(-16px);transition:.3s;pointer-events:none}
+#toast.on{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){.screen{transition:none}.pop,.got,.got svg{animation:none}}

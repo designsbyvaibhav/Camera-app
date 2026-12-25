@@ -1,0 +1,6 @@
+{
+  "name": "camera-app",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node serve.mjs", "test": "node --test --test-force-exit tests/*.mjs" }
+}
