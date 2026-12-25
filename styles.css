@@ -24,6 +24,8 @@
   --veil:#e9eaeff5;                 /* over the gallery while one Polaroid is up close */
   --undeveloped:#3d4247;--wash:#8b8a76;
   --sh:0 1px 2px #2a2a3a14,0 22px 34px -14px #2a2a3a47;
+  /* the white strip up close: where the date and the time sit in it, and the time's size next to the date */
+  --date-at:.35;--time-at:.7;--time-size:.7;
   /* timings (the rest are in js/settings.js) */
   --t-blink:.26s;--t-slide:.55s;
   /* notches and gesture bars */
@@ -151,6 +153,13 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:
 #big::before{content:"";position:absolute;inset:0;background:var(--veil);opacity:0;transition:opacity var(--t,0s)}
 #big.on{visibility:visible;transition:none}#big.on::before{opacity:1}
 #hold{position:relative}
+/* on the way up the time shrinks into its place and the date appears above it; on the way down the reverse */
+.both{position:relative;padding:0!important}
+.both>*{position:absolute;left:0;right:0;top:0;line-height:1;transition:transform var(--t,0s) cubic-bezier(.3,.85,.25,1),opacity var(--t,0s)}
+.both b{font-weight:500;color:var(--ink);opacity:0;transition:opacity calc(var(--t,0s)*.3);transform:translateY(calc(var(--h)*var(--date-at) - 50%))}
+.both small{font-size:1em;transform:translateY(calc(var(--h)*.48 - 50%))}
+.on .both b{opacity:1;transition:opacity calc(var(--t,0s)*.6) calc(var(--t,0s)*.4)}
+.on .both small{transform:translateY(calc(var(--h)*var(--time-at) - 50%)) scale(var(--time-size))}
 #close,#save{--r:50%;position:absolute;bottom:calc(24px + var(--bottom));opacity:0;transition:opacity var(--t,0s)}
 #close{left:50%;margin-left:calc(var(--soft)/-2)}#save{right:20px}
 #save svg{transition:opacity .4s}#save[aria-disabled=true] svg{opacity:.35}

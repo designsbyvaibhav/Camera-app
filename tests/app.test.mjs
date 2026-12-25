@@ -269,6 +269,9 @@ test('a developed Polaroid can be saved to the phone, frame included; a developi
   assert.ok(await p.isVisible('#big.on'), 'stays up'); await p.click('#close'); await p.waitForTimeout(600);
   await open(1);
   assert.equal(await p.getAttribute('#save', 'aria-disabled'), 'false');
+  assert.deepEqual(await p.locator('#hold .ink > *').allTextContents(), ['5 January 2026', '6:05 pm']);
+  const [dh, th] = await p.evaluate(() => ['b', 'small'].map(q => document.querySelector('#hold .ink ' + q).getBoundingClientRect().height));
+  assert.ok(Math.abs(th / dh - .7) < .02, 'the time is smaller');
   const [d] = await Promise.all([p.waitForEvent('download'), p.click('#save')]);
   assert.equal(d.suggestedFilename(), 'photo-2026-01-05-180509.jpg');
   const data = (await readFile(await d.path())).toString('base64');

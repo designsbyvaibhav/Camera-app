@@ -21,6 +21,7 @@ export function add(photo) {
 
 const time = t => t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase();
 const month = t => t.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+const date = t => t.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 const full = t => t.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ', ' + time(t);
 const isToday = t => t.toDateString() === new Date().toDateString();
 const weekday = t => isToday(t) ? 'Today' : t.toLocaleDateString('en-GB', { weekday: 'short' });
@@ -28,12 +29,13 @@ const el = (tag, cls = '', text = '') => { const e = document.createElement(tag)
 
 const RING = '<svg width="19" height="19" viewBox="0 0 20 20" aria-hidden="true"><circle class="ring0" cx="10" cy="10" r="8"/><circle class="ring1" cx="10" cy="10" r="8" pathLength="100" stroke-dasharray="100"/></svg><span></span>';
 
-function print(s) {
+// close: the one that is up close, which has the date on it as well
+function print(s, close) {
   const e = el('div', 'print'), born = Date.now(), age = born - s.t;
   e.innerHTML = '<span class="pic"><img alt="" loading="lazy"><i></i></span><span class="ink"></span>';
   const img = e.querySelector('img'), k = e.querySelector('.ink');
   img.src = s.src;
-  const done = () => { e.classList.remove('dev'); ready(); img.alt = 'Photo taken ' + full(s.when); k.textContent = time(s.when) };
+  const done = () => { e.classList.remove('dev'); ready(); img.alt = 'Photo taken ' + full(s.when); k.textContent = close ? '' : time(s.when); if (close) { k.classList.add('both'); k.append(el('b', '', date(s.when)), el('small', '', time(s.when))) } };
   // far in the future means the phone's clock was moved back since; don't make anyone wait for that
   if (age >= DEVELOP || age < -DEVELOP) { done(); return e }
   e.classList.add('dev');
@@ -138,7 +140,9 @@ let moving = null;
 function size() {
   const small = up.print, e = hold.firstChild, a = getComputedStyle(small), b = getComputedStyle(small.querySelector('.ink'));
   e.style.width = small.offsetWidth + 'px'; e.style.padding = a.padding;
-  Object.assign(e.querySelector('.ink').style, { fontSize: b.fontSize, padding: b.padding });
+  const ink = e.querySelector('.ink');
+  Object.assign(ink.style, { fontSize: b.fontSize, padding: b.padding, height: b.height });
+  ink.style.setProperty('--h', b.height);
   const p = getComputedStyle(big), px = side => parseFloat(p['padding' + side]);
   const W = Math.min(LIFT.widest, big.clientWidth - px('Left') - px('Right')), H = big.clientHeight - px('Top') - px('Bottom');
   return e.style.zoom = Math.min(W / small.offsetWidth, H / small.offsetHeight);
@@ -158,7 +162,7 @@ function move(from, to, duration) {
 async function lift(s) {
   if (up) return;
   up = s;
-  const e = print(s), img = e.querySelector('img');
+  const e = print(s, true), img = e.querySelector('img');
   img.loading = 'eager';
   hold.replaceChildren(e);
   await img.decode().catch(() => {});
@@ -194,7 +198,7 @@ $('save').onclick = async e => {
   if (!up || saving) return;
   if (!finished()) return toast('Still developing. You can save it when it’s ready.');
   saving = true;
-  try { const said = await keep(up.src, up.when, time(up.when)); if (said) toast(said) }
+  try { const said = await keep(up.src, up.when, date(up.when), time(up.when)); if (said) toast(said) }
   catch { toast('That didn’t work. Please try again.') }
   saving = false;
 };
