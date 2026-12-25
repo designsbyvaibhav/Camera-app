@@ -150,7 +150,7 @@ for (const [name, w, h] of [['tall phone', 360, 900], ['short phone', 360, 560],
     const [f, s] = await p.evaluate(() => ['finder', 'sq'].map(i => { const r = document.getElementById(i).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } }));
     assert.ok(Math.abs(s.w - s.h) < .1); assert.ok(Math.abs(s.w - Math.min(f.w, f.h)) < 1);
     assert.ok(Math.abs(s.y - f.y - (f.h - s.h) * .42) < 1);
-    assert.ok(f.w > w * .8, 'fills the screen');
+    assert.deepEqual(await p.evaluate(() => { const r = document.getElementById('phone').getBoundingClientRect(); return [r.x, r.y, r.width, r.height] }), [0, 0, w, h], 'fills the screen edge to edge');
     await p.click('#shut'); await p.waitForTimeout(200);
     assert.deepEqual((await stored(p)).map(x => [x.w, x.h]), [[1080, 1080]]);
     await c.close();
