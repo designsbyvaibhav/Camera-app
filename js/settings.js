@@ -18,8 +18,8 @@ export const S_CURVE = .45;
 // A simple plastic lens, before the film look and the grain. Like grain, it is part of a photo for good.
 // soft: how much of the fine detail is blurred (0 to 1); detail: how small the blur is, in lines across
 // the photo; glow: how far light spills out of bright areas (0 to 1). The viewfinder only gets the glow:
-// it is painted at fewer pixels, so it already looks this soft.
-export const LENS = { soft: .7, detail: 430, glow: .22 };
+// it is painted at fewer pixels, so it is a little soft already, and blurring it would slow it down.
+export const LENS = { soft: .9, detail: 300, glow: .4 };
 
 // Film grain, on top of the looks above. It becomes part of every photo for good, so a new strength
 // only counts for photos taken after it. The viewfinder is shown smaller than the photo is saved, so it
