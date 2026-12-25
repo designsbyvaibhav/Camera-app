@@ -21,6 +21,7 @@
   --soft:62px;                      /* height of the floating keys in the gallery */
   /* viewfinder and prints */
   --dim:#0b0b0da3;                  /* over the picture outside the photo square */
+  --veil:#e9eaeff5;                 /* over the gallery while one Polaroid is up close */
   --undeveloped:#3d4247;--wash:#8b8a76;
   --sh:0 1px 2px #2a2a3a14,0 22px 34px -14px #2a2a3a47;
   /* timings (the rest are in js/settings.js) */
@@ -129,12 +130,12 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:
 #empty .print{width:230px}#empty .pic{background:#f0f0f3;display:grid;place-items:center;color:#a5a5af}
 /* no bar: two soft keys rest in the corners, photos run the full screen behind them */
 #bar{position:absolute;inset:auto 20px calc(24px + var(--bottom));display:flex;justify-content:space-between;pointer-events:none}
-#back,#views{--r:18px;position:relative;height:var(--soft);border-radius:var(--r);background:var(--clay);box-shadow:0 1px 2px #4a4d5a40,0 12px 22px -2px #4a4d5a66,inset 0 0 0 1px #fff;color:#6c6c74;pointer-events:auto}
-#back::before,#views::before{content:"";position:absolute;inset:2px;border-radius:var(--r);filter:blur(1.4px);background:var(--dip);box-shadow:var(--dip-sh)}
-#back{width:var(--soft);display:grid;place-items:center}
-#back svg,#views svg{position:relative}
-#back::after{content:"";position:absolute;inset:0;border-radius:var(--r);transition:.2s}
-#back:active::after{background:var(--press);box-shadow:var(--press-sh);transition-duration:.05s}
+#back,#views,#close{--r:18px;position:relative;height:var(--soft);border-radius:var(--r);background:var(--clay);box-shadow:0 1px 2px #4a4d5a40,0 12px 22px -2px #4a4d5a66,inset 0 0 0 1px #fff;color:#6c6c74;pointer-events:auto}
+#back::before,#views::before,#close::before{content:"";position:absolute;inset:2px;border-radius:var(--r);filter:blur(1.4px);background:var(--dip);box-shadow:var(--dip-sh)}
+#back,#close{width:var(--soft);display:grid;place-items:center}
+#back svg,#views svg,#close svg{position:relative}
+#back::after,#close::after{content:"";position:absolute;inset:0;border-radius:var(--r);transition:.2s}
+#back:active::after,#close:active::after{background:var(--press);box-shadow:var(--press-sh);transition-duration:.05s}
 #views{display:flex;width:128px;padding:0;border:0;margin:0}
 #views::after{content:"";position:absolute;top:18%;bottom:18%;left:50%;width:2px;margin-left:-1px;border-radius:2px;background:linear-gradient(90deg,#c3c6d1,#fff)}
 #views label{position:relative;flex:1;cursor:pointer}#views input{position:absolute;opacity:0}
@@ -143,6 +144,15 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:
 #views label+label span{border-radius:7px var(--r) var(--r) 7px}
 #views :checked+span{color:#2a2a2f;background:#a9adbc47;box-shadow:inset 5px 6px 11px #868b9c80,inset -3px -4px 7px #ffffff99}
 #views :focus-visible+span{outline:2px solid var(--hot);outline-offset:-5px}
+/* one Polaroid up close: the rest of the gallery fades behind it */
+#gal .print[role]{cursor:pointer;-webkit-tap-highlight-color:transparent}
+#gal .print[role]:focus-visible{outline:2px solid var(--hot);outline-offset:4px}
+#big{position:absolute;z-index:3;inset:0;padding:calc(28px + var(--top)) 18px calc(24px + var(--soft) + 26px + var(--bottom));display:grid;place-items:center;visibility:hidden;cursor:pointer;touch-action:manipulation;transition:visibility var(--t,0s)}
+#big::before{content:"";position:absolute;inset:0;background:var(--veil);opacity:0;transition:opacity var(--t,0s)}
+#big.on{visibility:visible;transition:none}#big.on::before{opacity:1}
+#hold{position:relative}
+#close{--r:50%;position:absolute;left:50%;bottom:calc(24px + var(--bottom));margin-left:calc(var(--soft)/-2);opacity:0;transition:opacity var(--t,0s)}
+#big.on #close{opacity:1}
 #toast{position:absolute;z-index:9;left:38px;right:38px;top:calc(38px + var(--top));padding:14px 18px;border-radius:14px;background:var(--ink);color:#fff;font-size:15px;text-align:center;opacity:0;transform:translateY(-16px);transition:.3s;pointer-events:none}
 #toast.on{opacity:1;transform:none}
 @media(prefers-reduced-motion:reduce){.screen{transition:none}.pop,.got,.got svg{animation:none}}

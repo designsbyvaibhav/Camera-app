@@ -38,6 +38,10 @@ export const NAME_SHOWS = 1100;
 export const TOAST_SHOWS = 4200;
 export const FLY = { delay: 110, duration: 560 };
 
+// tapping a Polaroid in the gallery: how long it takes to come up and to go back,
+// and the widest it gets, in px (the space around it is on #big in styles.css)
+export const LIFT = { up: 460, down: 360, widest: 620 };
+
 // the casual look of the timeline: resting tilt in degrees and sideways offset in px
 export const TILTS = [-3, 2.5, -1.5, 3.5, -4, 2, -2.5, 3];
 export const OFFSETS = [4, 26, 0, 18, 30, 6, 22, 10];

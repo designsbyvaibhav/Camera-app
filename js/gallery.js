@@ -1,5 +1,5 @@
 // The gallery: Timeline and Cards. Photos develop here.
-import { DEVELOP, TILTS, OFFSETS } from './settings.js';
+import { DEVELOP, LIFT, TILTS, OFFSETS } from './settings.js';
 
 const $ = id => document.getElementById(id);
 const still = matchMedia('(prefers-reduced-motion:reduce)');
@@ -52,6 +52,14 @@ function print(s) {
   return e;
 }
 
+function tappable(s) {
+  const e = print(s);
+  e.tabIndex = 0; e.role = 'button'; // the photo itself is its name
+  e.onclick = () => lift(s);
+  e.onkeydown = k => { if (k.key === 'Enter' || k.key === ' ') { k.preventDefault(); lift(s) } };
+  return e;
+}
+
 const isOpen = () => $('phone').classList.contains('gal');
 const developing = f => { if (isOpen()) for (const e of document.querySelectorAll('#gal .dev')) f(e) };
 setInterval(() => developing(e => e.tick()), 1000);
@@ -67,7 +75,7 @@ function timeline() {
       d.append(el('small', '', weekday(s.when)));
       li.append(d); last = day;
     }
-    s.row = li; s.moved = ''; li.append(s.print = print(s));
+    s.row = li; s.moved = ''; li.append(s.print = tappable(s));
     return li;
   }));
 }
@@ -76,7 +84,7 @@ function cards() {
   $('cards').replaceChildren(...shots.map(s => {
     const c = s.row = el('article', 'card'), d = el('div', isToday(s.when) ? 'now' : ''), h = el('div', 'shelf');
     d.append(el('b', '', s.when.getDate()), el('span', 'wd', weekday(s.when)));
-    h.append(print(s)); c.append(d, h);
+    h.append(s.print = tappable(s)); c.append(d, h);
     return c;
   }));
 }
@@ -89,6 +97,7 @@ export function draw() {
   $('empty').hidden = !none;
   $(view === 'time' ? 'cards' : 'list').replaceChildren();
   view === 'time' ? timeline() : cards();
+  if (up) up.print.style.visibility = 'hidden';
   settle();
 }
 
@@ -117,3 +126,65 @@ let tick = 0;
 $('roll').addEventListener('scroll', () => { tick ||= requestAnimationFrame(() => { tick = 0; settle() }) }, { passive: true });
 new ResizeObserver(settle).observe($('roll'));
 $('views').onchange = e => { view = e.target.value; $('roll').scrollTop = 0; draw() };
+
+/* ---------- one Polaroid, up close: it lifts out of its place and goes back to it ---------- */
+const big = $('big'), hold = $('hold');
+let up = null, moving = null; // the photo that is up, and its movement
+
+// makes the big Polaroid the small one, enlarged, so nothing in it shifts on the way
+function size() {
+  const small = up.print, e = hold.firstChild, a = getComputedStyle(small), b = getComputedStyle(small.querySelector('.ink'));
+  e.style.width = small.offsetWidth + 'px'; e.style.padding = a.padding;
+  Object.assign(e.querySelector('.ink').style, { fontSize: b.fontSize, padding: b.padding });
+  const p = getComputedStyle(big), px = side => parseFloat(p['padding' + side]);
+  const W = Math.min(LIFT.widest, big.clientWidth - px('Left') - px('Right')), H = big.clientHeight - px('Top') - px('Bottom');
+  return e.style.zoom = Math.min(W / small.offsetWidth, H / small.offsetHeight);
+}
+// where the small one lies, seen from the middle of the big one
+function place() {
+  const r = up.print.getBoundingClientRect(), b = big.getBoundingClientRect(), m = new DOMMatrix(getComputedStyle(up.print).transform);
+  const x = r.x + r.width / 2 - b.x - hold.offsetLeft - hold.offsetWidth / 2, y = r.y + r.height / 2 - b.y - hold.offsetTop - hold.offsetHeight / 2;
+  return `translate(${x}px,${y}px) rotate(${Math.atan2(m.b, m.a)}rad) scale(${Math.hypot(m.a, m.b) / hold.firstChild.style.zoom})`;
+}
+const FLAT = 'translate(0px,0px) rotate(0rad) scale(1)';
+function move(from, to, duration) {
+  moving?.cancel();
+  return moving = hold.animate([{ transform: from }, { transform: to }], { duration: still.matches ? 0 : duration, easing: 'cubic-bezier(.3,.85,.25,1)', fill: 'both' });
+}
+
+async function lift(s) {
+  if (up) return;
+  up = s;
+  const e = print(s), img = e.querySelector('img');
+  img.loading = 'eager';
+  hold.replaceChildren(e);
+  await img.decode().catch(() => {});
+  if (up !== s) return;
+  size();
+  big.style.setProperty('--t', (still.matches ? 0 : LIFT.up) + 'ms');
+  big.classList.add('on'); $('roll').inert = $('bar').inert = true;
+  s.print.style.visibility = 'hidden';
+  move(place(), FLAT, LIFT.up);
+  $('close').focus({ preventScroll: true });
+  history.pushState({ photo: s.id }, ''); // so the phone's back button puts it down
+}
+
+async function lower() {
+  const s = up;
+  if (!s || !big.classList.contains('on')) return;
+  const now = getComputedStyle(hold).transform; // it may still be on its way up
+  big.style.setProperty('--t', (still.matches ? 0 : LIFT.down) + 'ms');
+  big.classList.remove('on');
+  await move(now === 'none' ? FLAT : now, place(), LIFT.down).finished.catch(() => {});
+  s.print.style.visibility = '';
+  $('roll').inert = $('bar').inert = false;
+  s.print.focus({ preventScroll: true });
+  hold.replaceChildren(); moving?.cancel(); moving = up = null;
+}
+// every way down goes through the back button's route, so the history stays in step
+const putDown = () => { if (big.classList.contains('on') && history.state?.photo) history.back() };
+addEventListener('popstate', lower);
+big.onclick = putDown; // the close button, or anywhere else
+document.onkeydown = e => { if (e.key === 'Escape') { e.preventDefault(); putDown() } };
+if (history.state?.photo) history.replaceState(null, ''); // left over from a reload
+new ResizeObserver(() => { if (up && big.classList.contains('on')) size() }).observe(big);

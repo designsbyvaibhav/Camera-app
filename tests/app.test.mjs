@@ -220,6 +220,38 @@ test('the viewfinder is as soft as the photo', async () => {
   await c.close();
 });
 
+test('tapping a Polaroid lifts that same one up, and it goes back to its place', async () => {
+  const { c, p, errors } = await launch(); await ready(p);
+  await p.evaluate(() => { for (let i = 0; i < 3; i++) document.getElementById('shut').click() });
+  await p.click('#open'); await p.waitForTimeout(700);
+  const box = q => p.evaluate(q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.width, r.height] }, q);
+  const near = (a, b, d) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < d, `${a} is not ${b}`));
+  const freeze = at => p.evaluate(at => { const a = document.getElementById('hold').getAnimations()[0]; a.pause(); a.currentTime = at }, at);
+  const down = { tap: () => p.mouse.click(195, 420), close: () => p.click('#close'), back: () => p.goBack(), key: () => p.keyboard.press('Escape') };
+  for (const [view, how] of [['list', 'close'], ['cards', 'tap'], ['list', 'back'], ['cards', 'key']]) {
+    await p.evaluate(v => document.getElementById(v === 'list' ? 'v-time' : 'v-cards').click(), view);
+    await p.waitForTimeout(100);
+    const small = `#${view} > :nth-child(2) .print`, start = await box(small);
+    await p.mouse.click(start[0], start[1]); // a real tap: Chrome's back button skips steps made without one
+    await p.waitForSelector('#big.on'); await freeze(0);
+    near(await box('#hold .print'), start, 1.5); // starts exactly on top of the one that was tapped
+    assert.equal(await p.evaluate(q => getComputedStyle(document.querySelector(q)).visibility, small), 'hidden');
+    assert.equal(await p.getAttribute('#hold img', 'src'), await p.getAttribute(small + ' img', 'src'));
+    await p.evaluate(() => document.getElementById('hold').getAnimations()[0].finish());
+    const [x, y, w] = await box('#hold .print'); near([x, y, w], [195, 380, 354], 2);
+    assert.match(await p.textContent('#hold .ink'), /left$/);
+    assert.equal(await p.evaluate(() => document.activeElement.id), 'close');
+    await p.waitForTimeout(100); await down[how](); await p.waitForSelector('#hold:empty', { state: 'attached' });
+    near(await box(small), start, .1);
+    assert.equal(await p.evaluate(q => getComputedStyle(document.querySelector(q)).visibility, small), 'visible');
+  }
+  // tapping while it is still on its way up
+  await p.evaluate(() => { document.querySelector('#cards .print').click() }); await p.waitForSelector('#big.on'); await p.mouse.click(195, 420);
+  await p.waitForSelector('#hold:empty', { state: 'attached' });
+  assert.equal((await stored(p)).length, 3); assert.deepEqual(errors, []);
+  await c.close();
+});
+
 test('no code can delete or overwrite a photo', async () => {
   const root = new URL('../', import.meta.url);
   for (const f of ['sw.js', ...(await readdir(new URL('js/', root))).map(f => 'js/' + f)]) {
