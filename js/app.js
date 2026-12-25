@@ -1,6 +1,7 @@
 // The camera screen: viewfinder, films, zoom and shutter.
-import { FILMS, GRAIN, LENS, SQUARE_AT, FINDER, ZOOM, SWIPE, NAME_SHOWS, TOAST_SHOWS, FLY } from './settings.js';
+import { FILMS, GRAIN, LENS, SQUARE_AT, FINDER, ZOOM, SWIPE, NAME_SHOWS, FLY } from './settings.js';
 import { expose, paint, bake, somewhere } from './film.js';
+import { toast, untoast } from './toast.js';
 import * as store from './store.js';
 import * as camera from './camera.js';
 import * as gallery from './gallery.js';
@@ -11,12 +12,7 @@ const names = Object.keys(FILMS);
 let film = names[0], peek = null, zoom = 1;
 
 /* ---------- messages on the glass ---------- */
-let toastT, nameT;
-function toast(m, stay) {
-  $('toast').textContent = m; $('toast').classList.add('on'); clearTimeout(toastT);
-  if (!stay) toastT = setTimeout(() => $('toast').classList.remove('on'), TOAST_SHOWS);
-}
-const untoast = () => { clearTimeout(toastT); $('toast').classList.remove('on') };
+let nameT;
 function label(k) {
   $('name').textContent = k; $('name').classList.add('on'); clearTimeout(nameT);
   nameT = setTimeout(() => $('name').classList.remove('on'), NAME_SHOWS);

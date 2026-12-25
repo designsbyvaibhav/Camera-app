@@ -1,10 +1,13 @@
 // The gallery: Timeline and Cards. Photos develop here.
 import { DEVELOP, LIFT, TILTS, OFFSETS } from './settings.js';
+import { keep } from './keep.js';
+import { toast } from './toast.js';
 
 const $ = id => document.getElementById(id);
 const still = matchMedia('(prefers-reduced-motion:reduce)');
 export const shots = []; // newest first
 let view = 'time';
+let up = null; // the photo that is up close, if any
 
 // A photo keeps the date and time of the place it was taken, also after travelling. `when` is a
 // Date whose local hours are the hours on the clock at that moment.
@@ -30,7 +33,7 @@ function print(s) {
   e.innerHTML = '<span class="pic"><img alt="" loading="lazy"><i></i></span><span class="ink"></span>';
   const img = e.querySelector('img'), k = e.querySelector('.ink');
   img.src = s.src;
-  const done = () => { e.classList.remove('dev'); img.alt = 'Photo taken ' + full(s.when); k.textContent = time(s.when) };
+  const done = () => { e.classList.remove('dev'); ready(); img.alt = 'Photo taken ' + full(s.when); k.textContent = time(s.when) };
   // far in the future means the phone's clock was moved back since; don't make anyone wait for that
   if (age >= DEVELOP || age < -DEVELOP) { done(); return e }
   e.classList.add('dev');
@@ -129,7 +132,7 @@ $('views').onchange = e => { view = e.target.value; $('roll').scrollTop = 0; dra
 
 /* ---------- one Polaroid, up close: it lifts out of its place and goes back to it ---------- */
 const big = $('big'), hold = $('hold');
-let up = null, moving = null; // the photo that is up, and its movement
+let moving = null;
 
 // makes the big Polaroid the small one, enlarged, so nothing in it shifts on the way
 function size() {
@@ -165,6 +168,7 @@ async function lift(s) {
   big.classList.add('on'); $('roll').inert = $('bar').inert = true;
   s.print.style.visibility = 'hidden';
   move(place(), FLAT, LIFT.up);
+  ready();
   $('close').focus({ preventScroll: true });
   history.pushState({ photo: s.id }, ''); // so the phone's back button puts it down
 }
@@ -181,6 +185,19 @@ async function lower() {
   s.print.focus({ preventScroll: true });
   hold.replaceChildren(); moving?.cancel(); moving = up = null;
 }
+// a Polaroid can be saved to the phone once it has developed
+const finished = () => up && !hold.querySelector('.dev');
+function ready() { if (up) $('save').setAttribute('aria-disabled', !finished()) }
+let saving = false;
+$('save').onclick = async e => {
+  e.stopPropagation(); // don't put it down
+  if (!up || saving) return;
+  if (!finished()) return toast('Still developing. You can save it when it’s ready.');
+  saving = true;
+  try { const said = await keep(up.src, up.when, time(up.when)); if (said) toast(said) }
+  catch { toast('That didn’t work. Please try again.') }
+  saving = false;
+};
 // every way down goes through the back button's route, so the history stays in step
 const putDown = () => { if (big.classList.contains('on') && history.state?.photo) history.back() };
 addEventListener('popstate', lower);

@@ -130,12 +130,12 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:
 #empty .print{width:230px}#empty .pic{background:#f0f0f3;display:grid;place-items:center;color:#a5a5af}
 /* no bar: two soft keys rest in the corners, photos run the full screen behind them */
 #bar{position:absolute;inset:auto 20px calc(24px + var(--bottom));display:flex;justify-content:space-between;pointer-events:none}
-#back,#views,#close{--r:18px;position:relative;height:var(--soft);border-radius:var(--r);background:var(--clay);box-shadow:0 1px 2px #4a4d5a40,0 12px 22px -2px #4a4d5a66,inset 0 0 0 1px #fff;color:#6c6c74;pointer-events:auto}
-#back::before,#views::before,#close::before{content:"";position:absolute;inset:2px;border-radius:var(--r);filter:blur(1.4px);background:var(--dip);box-shadow:var(--dip-sh)}
-#back,#close{width:var(--soft);display:grid;place-items:center}
-#back svg,#views svg,#close svg{position:relative}
-#back::after,#close::after{content:"";position:absolute;inset:0;border-radius:var(--r);transition:.2s}
-#back:active::after,#close:active::after{background:var(--press);box-shadow:var(--press-sh);transition-duration:.05s}
+#back,#views,#close,#save{--r:18px;position:relative;height:var(--soft);border-radius:var(--r);background:var(--clay);box-shadow:0 1px 2px #4a4d5a40,0 12px 22px -2px #4a4d5a66,inset 0 0 0 1px #fff;color:#6c6c74;pointer-events:auto}
+#back::before,#views::before,#close::before,#save::before{content:"";position:absolute;inset:2px;border-radius:var(--r);filter:blur(1.4px);background:var(--dip);box-shadow:var(--dip-sh)}
+#back,#close,#save{width:var(--soft);display:grid;place-items:center}
+#back svg,#views svg,#close svg,#save svg{position:relative}
+#back::after,#close::after,#save::after{content:"";position:absolute;inset:0;border-radius:var(--r);transition:.2s}
+#back:active::after,#close:active::after,#save:active::after{background:var(--press);box-shadow:var(--press-sh);transition-duration:.05s}
 #views{display:flex;width:128px;padding:0;border:0;margin:0}
 #views::after{content:"";position:absolute;top:18%;bottom:18%;left:50%;width:2px;margin-left:-1px;border-radius:2px;background:linear-gradient(90deg,#c3c6d1,#fff)}
 #views label{position:relative;flex:1;cursor:pointer}#views input{position:absolute;opacity:0}
@@ -151,8 +151,10 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:
 #big::before{content:"";position:absolute;inset:0;background:var(--veil);opacity:0;transition:opacity var(--t,0s)}
 #big.on{visibility:visible;transition:none}#big.on::before{opacity:1}
 #hold{position:relative}
-#close{--r:50%;position:absolute;left:50%;bottom:calc(24px + var(--bottom));margin-left:calc(var(--soft)/-2);opacity:0;transition:opacity var(--t,0s)}
-#big.on #close{opacity:1}
+#close,#save{--r:50%;position:absolute;bottom:calc(24px + var(--bottom));opacity:0;transition:opacity var(--t,0s)}
+#close{left:50%;margin-left:calc(var(--soft)/-2)}#save{right:20px}
+#save svg{transition:opacity .4s}#save[aria-disabled=true] svg{opacity:.35}
+#big.on :is(#close,#save){opacity:1}
 #toast{position:absolute;z-index:9;left:38px;right:38px;top:calc(38px + var(--top));padding:14px 18px;border-radius:14px;background:var(--ink);color:#fff;font-size:15px;text-align:center;opacity:0;transform:translateY(-16px);transition:.3s;pointer-events:none}
 #toast.on{opacity:1;transform:none}
 @media(prefers-reduced-motion:reduce){.screen{transition:none}.pop,.got,.got svg{animation:none}}

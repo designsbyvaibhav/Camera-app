@@ -252,6 +252,36 @@ test('tapping a Polaroid lifts that same one up, and it goes back to its place',
   await c.close();
 });
 
+test('a developed Polaroid can be saved to the phone, frame included; a developing one can not yet', async () => {
+  const { c, p, errors } = await launch({ acceptDownloads: true }); await ready(p);
+  await p.click('#shut'); await p.waitForTimeout(200);
+  await p.evaluate(async () => {
+    const s = await import('./js/store.js'), x = (await s.all())[0];
+    await s.add({ ...x, id: 'old', t: new Date(2026, 0, 5, 18, 5, 9).getTime() });
+  });
+  await p.reload(); await ready(p); await p.click('#open'); await p.waitForTimeout(700);
+  const open = async n => { await p.locator('#list .print').nth(n).click(); await p.waitForSelector('#big.on'); await p.waitForTimeout(600) };
+  let got = 0; p.on('download', () => got++);
+  await open(0);
+  assert.equal(await p.getAttribute('#save', 'aria-disabled'), 'true');
+  await p.locator('#save').click({ force: true }); await p.waitForTimeout(400);
+  assert.equal(got, 0); assert.match(await p.textContent('#toast'), /Still developing/);
+  assert.ok(await p.isVisible('#big.on'), 'stays up'); await p.click('#close'); await p.waitForTimeout(600);
+  await open(1);
+  assert.equal(await p.getAttribute('#save', 'aria-disabled'), 'false');
+  const [d] = await Promise.all([p.waitForEvent('download'), p.click('#save')]);
+  assert.equal(d.suggestedFilename(), 'photo-2026-01-05-180509.jpg');
+  const data = (await readFile(await d.path())).toString('base64');
+  const [w, h, frame, inside] = await p.evaluate(async data => {
+    const i = new Image(); i.src = 'data:image/jpeg;base64,' + data; await i.decode();
+    const v = document.createElement('canvas'); v.width = i.width; v.height = i.height; const x = v.getContext('2d'); x.drawImage(i, 0, 0);
+    return [i.width, i.height, [...x.getImageData(20, 700, 1, 1).data], [...x.getImageData(600, 600, 1, 1).data]];
+  }, data);
+  assert.deepEqual([w, h], [1230, 1426]); assert.ok(Math.min(...frame) > 250, 'white frame'); assert.ok(Math.min(...inside) < 200, 'picture');
+  assert.ok(await p.isVisible('#big.on')); assert.equal((await stored(p)).length, 2);
+  assert.deepEqual(errors, []); await c.close();
+});
+
 test('no code can delete or overwrite a photo', async () => {
   const root = new URL('../', import.meta.url);
   for (const f of ['sw.js', ...(await readdir(new URL('js/', root))).map(f => 'js/' + f)]) {

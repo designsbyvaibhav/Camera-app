@@ -2,7 +2,7 @@
 // photos are in IndexedDB (js/store.js) and are never touched here.
 const CACHE = 'app';
 const FILES = ['./', 'styles.css', 'manifest.webmanifest', 'icons/icon-192.png',
-  ...['app', 'camera', 'film', 'gallery', 'settings', 'store'].map(f => `js/${f}.js`),
+  ...['app', 'camera', 'film', 'gallery', 'keep', 'settings', 'store', 'toast'].map(f => `js/${f}.js`),
   ...[400, 500, 600].map(w => `fonts/inter-latin-${w}-normal.woff2`),
   ...[500, 600].map(w => `fonts/barlow-condensed-latin-${w}-normal.woff2`)];
 

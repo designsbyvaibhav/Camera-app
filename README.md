@@ -32,6 +32,8 @@ There is no build step: any static host can serve this folder. Phones only allow
 | `js/camera.js` | Starting and stopping the phone's camera |
 | `js/app.js` | Viewfinder, swipe, zoom, shutter |
 | `js/gallery.js` | Timeline, Cards, developing |
+| `js/keep.js` | Saving a copy of a Polaroid to the phone |
+| `js/toast.js` | Short messages |
 | `js/store.js` | Saving photos (IndexedDB) |
 | `sw.js` | Opens without internet |
 
