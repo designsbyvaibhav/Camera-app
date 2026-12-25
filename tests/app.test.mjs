@@ -159,7 +159,7 @@ for (const [name, w, h] of [['tall phone', 360, 900], ['short phone', 360, 560],
 test('grain is about as strong in the photo as in the viewfinder', async () => {
   const { c, p } = await launch(); await ready(p);
   const r = await p.evaluate(async () => {
-    const { paint, bake } = await import('./js/film.js'), { GRAIN } = await import('./js/settings.js');
+    const { expose, paint, bake } = await import('./js/film.js'), { GRAIN } = await import('./js/settings.js');
     const grey = document.createElement('canvas'); grey.width = grey.height = 1080;
     const g = grey.getContext('2d'); g.fillStyle = '#808080'; g.fillRect(0, 0, 1080, 1080);
     // both at the size they are seen on a phone, spread of brightness in a small flat patch
@@ -168,11 +168,29 @@ test('grain is about as strong in the photo as in the viewfinder', async () => {
       const d = x.getImageData(n * .5, n * .5, 60, 60).data, a = []; for (let i = 0; i < d.length; i += 4) a.push(d[i + 1]);
       const m = a.reduce((s, z) => s + z) / a.length; return Math.sqrt(a.reduce((s, z) => s + (z - m) ** 2, 0) / a.length);
     };
-    const f = document.createElement('canvas'); paint(f, [grey, 0, 0, 1080, 1080], 'Classic', 424, 424, { amount: GRAIN.finder, clump: 1, from: 5 });
+    const f = document.createElement('canvas'); paint(f, expose([grey, 0, 0, 1080, 1080], 424, 424, false), 'Classic', { amount: GRAIN.finder, clump: 1, from: 5 });
     const t = performance.now(), photo = await createImageBitmap(bake([grey, 0, 0, 1080, 1080], 'Classic'));
     return { finder: spread(f, 930), photo: spread(photo, 525), bake: performance.now() - t };
   });
   assert.ok(r.photo > 4, 'visible'); assert.ok(Math.abs(r.finder / r.photo - 1) < .25, 'alike');
+  await c.close();
+});
+
+test('the lens softens edges and lets bright areas glow, without shifting the picture', async () => {
+  const { c, p } = await launch(); await ready(p);
+  const r = await p.evaluate(async () => {
+    const { bake } = await import('./js/film.js'), { LENS } = await import('./js/settings.js');
+    const half = document.createElement('canvas'); half.width = half.height = 1080; // black left, white right
+    const g = half.getContext('2d'); g.fillRect(0, 0, 1080, 1080); g.fillStyle = '#fff'; g.fillRect(540, 0, 540, 1080);
+    const row = async () => {
+      const v = document.createElement('canvas'); v.width = v.height = 1080; const x = v.getContext('2d');
+      x.drawImage(await createImageBitmap(bake([half, 0, 0, 1080, 1080], 'Mono')), 0, 0);
+      return at => { const d = x.getImageData(at, 300, 4, 500).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i]; return s / 2000 };
+    };
+    const soft = await row(); Object.assign(LENS, { soft: 0, glow: 0 }); const sharp = await row();
+    return { edgeSoft: soft(536), edgeSharp: sharp(536), nearSoft: soft(524), nearSharp: sharp(524), farSoft: soft(200), farSharp: sharp(200), whiteSoft: soft(800), whiteSharp: sharp(800) };
+  });
+  assert.ok(r.edgeSoft > r.edgeSharp + 5, 'the edge is soft'); assert.ok(r.nearSoft > r.nearSharp + 1.5, 'light spills over the edge'); assert.ok(Math.abs(r.farSoft - r.farSharp) < 8, 'dark areas stay dark'); assert.ok(Math.abs(r.whiteSoft - r.whiteSharp) < 8);
   await c.close();
 });
 

@@ -1,5 +1,5 @@
 // The film looks. The viewfinder and the saved photo go through the same code.
-import { FILMS, GRAIN, PHOTO, S_CURVE } from './settings.js';
+import { FILMS, GRAIN, LENS, PHOTO, S_CURVE } from './settings.js';
 
 const luts = {};
 for (const k in FILMS) {
@@ -10,18 +10,18 @@ for (const k in FILMS) {
   }));
 }
 
-// how far each pixel is into the dark edge; the same for every frame of one size
-const edges = new WeakMap();
-function edgeMap(cv, W, H) {
-  let e = edges.get(cv);
-  if (e?.W === W && e.H === H) return e.map;
-  const map = new Float32Array(W * H);
+// kept per canvas: the picture being made, and how far each pixel is into the dark edge
+const kept = new WeakMap();
+function sheetFor(cv, c, W, H) {
+  let k = kept.get(cv);
+  if (k?.W === W && k.H === H) return k;
+  const edge = new Float32Array(W * H);
   for (let y = 0, i = 0; y < H; y++) {
     const dy = y / H - .5;
-    for (let x = 0; x < W; x++, i++) { const dx = x / W - .5, q = dx * dx + dy * dy; map[i] = q * q * 4 + q * .5 }
+    for (let x = 0; x < W; x++, i++) { const dx = x / W - .5, q = dx * dx + dy * dy; edge[i] = q * q * 4 + q * .5 }
   }
-  edges.set(cv, { W, H, map });
-  return map;
+  kept.set(cv, k = { W, H, edge, im: c.createImageData(W, H) });
+  return k;
 }
 
 // One big sheet of random grain. Every photo gets a different piece of it.
@@ -32,18 +32,6 @@ export const somewhere = () => Math.random() * SHEET * SHEET | 0;
 // clump: how many pixels wide a grain is. It shows most in the middle tones, like on film
 function addGrain(d, W, H, amount, clump, from) {
   const fx = from & WRAP, fy = from >> 10;
-  // in the viewfinder a grain is one pixel, which needs no blending and has to be quick
-  if (clump === 1) {
-    for (let y = 0, i = 0; y < H; y++) {
-      const row = ((y + fy) & WRAP) << 10;
-      for (let x = 0; x < W; x++, i += 4) {
-        const r = d[i], g = d[i + 1], b = d[i + 2], l = (r * .3 + g * .59 + b * .11) / 255;
-        const k = grains[row + ((x + fx) & WRAP)] * amount * (.45 + 2.2 * l * (1 - l));
-        d[i] = r + k; d[i + 1] = g + k; d[i + 2] = b + k;
-      }
-    }
-    return;
-  }
   for (let y = 0, i = 0; y < H; y++) {
     const Y = y / clump, y0 = Y | 0, v = Y - y0, a = ((y0 + fy) & WRAP) << 10, b = ((y0 + fy + 1) & WRAP) << 10;
     for (let x = 0; x < W; x++, i += 4) {
@@ -55,24 +43,62 @@ function addGrain(d, W, H, amount, clump, from) {
   }
 }
 
-// grain: {amount, clump, from}, and fine for the saved photo
+const small = [0, 1, 2].map(() => document.createElement('canvas').getContext('2d'));
+function shrink(c, from, w, h) {
+  c.canvas.width = w = Math.max(1, Math.round(w)); c.canvas.height = h = Math.max(1, Math.round(h));
+  c.imageSmoothingQuality = 'high'; c.drawImage(from, 0, 0, w, h);
+  return c.canvas;
+}
+function lens(c, W, H, soften) {
+  const n = Math.min(W, H), [a, b, g] = small, { soft, detail, glow } = LENS;
+  c.save(); c.imageSmoothingQuality = 'high';
+  if (soften && soft) {
+    c.globalAlpha = soft; c.drawImage(shrink(a, c.canvas, W * detail / n, H * detail / n), 0, 0, W, H);
+  }
+  if (glow) {
+    // shrink in steps to blur, keep mostly the bright parts, and lay that over as light
+    const s = 27 / n, t = shrink(b, shrink(a, c.canvas, W * s * 4, H * s * 4), W * s, H * s);
+    b.globalCompositeOperation = 'multiply'; b.drawImage(t, 0, 0);
+    c.globalAlpha = glow; c.globalCompositeOperation = 'screen';
+    c.drawImage(shrink(g, t, W * s * 4, H * s * 4), 0, 0, W, H);
+  }
+  c.restore();
+}
+
+// What the lens sees, before any film: the pixels to paint from.
 // src: [element, x, y, width, height] of the part to draw
-export function paint(cv, src, film, W, H, grain) {
+const plate = document.createElement('canvas');
+export function expose(src, W, H, soften) {
+  if (plate.width !== W || plate.height !== H) { plate.width = W; plate.height = H }
+  const c = plate.getContext('2d', { willReadFrequently: true });
+  c.drawImage(...src, 0, 0, W, H);
+  lens(c, W, H, soften);
+  return c.getImageData(0, 0, W, H);
+}
+
+// Puts one film look on what the lens saw. grain: {amount, clump, from}, and fine for the saved photo
+export function paint(cv, seen, film, grain) {
+  const { width: W, height: H, data: s } = seen;
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H }
   const c = cv.getContext('2d', { willReadFrequently: true });
-  c.drawImage(...src, 0, 0, W, H);
-  const im = c.getImageData(0, 0, W, H), d = im.data, edge = edgeMap(cv, W, H);
+  const { edge, im } = sheetFor(cv, c, W, H), d = im.data;
   const { sat, edge: v, leak } = FILMS[film], [R, G, B] = luts[film];
-  const { amount, clump, from, fine } = grain;
-  const tone = x => { x |= 0; return x < 0 ? 0 : x > 255 ? 255 : x };
-  for (let i = 0, p = 0; i < d.length; i += 4, p++) {
-    const r = d[i], g = d[i + 1], b = d[i + 2], l = r * .3 + g * .59 + b * .11;
-    const k = 1 - v * edge[p], n = fine ? (Math.random() - .5) * fine : 0;
-    d[i] = R[tone((l + (r - l) * sat) * k + n)];
-    d[i + 1] = G[tone((l + (g - l) * sat) * k + n)];
-    d[i + 2] = B[tone((l + (b - l) * sat) * k + n)];
+  const { amount, clump, from, fine = 0 } = grain;
+  // in the viewfinder a grain is one pixel, which needs no blending and is quickest done right here
+  const quick = clump === 1 ? amount / 255 : 0, fx = from & WRAP, fy = from >> 10;
+  for (let y = 0, i = 0, p = 0; y < H; y++) {
+    const row = ((y + fy) & WRAP) << 10;
+    for (let x = 0; x < W; x++, i += 4, p++) {
+      const r = s[i], g = s[i + 1], b = s[i + 2], l = r * .3 + g * .59 + b * .11;
+      const k = 1 - v * edge[p], n = fine ? (Math.random() - .5) * fine : 0;
+      let r1 = ((l + (r - l) * sat) * k + n) | 0, g1 = ((l + (g - l) * sat) * k + n) | 0, b1 = ((l + (b - l) * sat) * k + n) | 0;
+      r1 = R[r1 < 0 ? 0 : r1 > 255 ? 255 : r1]; g1 = G[g1 < 0 ? 0 : g1 > 255 ? 255 : g1]; b1 = B[b1 < 0 ? 0 : b1 > 255 ? 255 : b1];
+      const m = r1 * .3 + g1 * .59 + b1 * .11;
+      const w = grains[row + ((x + fx) & WRAP)] * quick * (114.75 + 2.2 * m * (1 - m / 255));
+      d[i] = r1 + w; d[i + 1] = g1 + w; d[i + 2] = b1 + w; d[i + 3] = 255;
+    }
   }
-  addGrain(d, W, H, amount, clump, from);
+  if (clump !== 1) addGrain(d, W, H, amount, clump, from);
   c.putImageData(im, 0, 0);
   const g = c.createRadialGradient(W * .08, 0, 0, W * .08, 0, W * .75);
   g.addColorStop(0, leak); g.addColorStop(1, '#ffffff00');
@@ -83,7 +109,7 @@ export function paint(cv, src, film, W, H, grain) {
 // storage before the press handler returns, in case the phone is locked straight after.
 const sheet = document.createElement('canvas');
 export function bake(src, film) {
-  paint(sheet, src, film, PHOTO.size, PHOTO.size, { amount: GRAIN.photo, clump: PHOTO.size / 540, from: somewhere(), fine: PHOTO.grain });
+  paint(sheet, expose(src, PHOTO.size, PHOTO.size, true), film, { amount: GRAIN.photo, clump: PHOTO.size / 540, from: somewhere(), fine: PHOTO.grain });
   const bytes = atob(sheet.toDataURL('image/jpeg', PHOTO.quality).split(',')[1]);
   return new Blob([Uint8Array.from(bytes, c => c.charCodeAt(0))], { type: 'image/jpeg' });
 }

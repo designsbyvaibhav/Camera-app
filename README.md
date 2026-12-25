@@ -28,7 +28,7 @@ There is no build step: any static host can serve this folder. Phones only allow
 |---|---|
 | `styles.css` | The look. Colours, sizes and transitions are in `:root` at the top |
 | `js/settings.js` | Films, timings, zoom steps, tilts, photo size |
-| `js/film.js` | The film looks, shared by the viewfinder and the saved photo |
+| `js/film.js` | The lens, film looks and grain, shared by the viewfinder and the saved photo |
 | `js/camera.js` | Starting and stopping the phone's camera |
 | `js/app.js` | Viewfinder, swipe, zoom, shutter |
 | `js/gallery.js` | Timeline, Cards, developing |
