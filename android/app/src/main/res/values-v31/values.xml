@@ -1,0 +1,8 @@
+<resources>
+    <!-- Android always shows a start screen; this leaves it empty -->
+    <style name="Theme.App" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/body</item>
+        <item name="android:windowSplashScreenBackground">@color/body</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/nothing</item>
+    </style>
+</resources>

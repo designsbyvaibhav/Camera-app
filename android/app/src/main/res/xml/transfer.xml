@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Photos go along when moving to a new phone. Cloud backup is limited to 25 MB, too small for them. -->
+<data-extraction-rules>
+    <cloud-backup><exclude domain="file" path="."/></cloud-backup>
+    <device-transfer><include domain="file" path="."/></device-transfer>
+</data-extraction-rules>

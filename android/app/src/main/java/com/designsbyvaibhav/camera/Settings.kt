@@ -1,0 +1,57 @@
+package com.designsbyvaibhav.camera
+
+import androidx.compose.ui.graphics.Color
+
+// Everything that is likely to be tuned: colours, sizes, timings and film looks. Sizes are in dp.
+// The numbers match js/settings.js and styles.css of the web version.
+
+const val DEVELOP = 120_000L // how long a photo develops, in ms, from the moment it was taken
+const val PHOTO = 1080 // every photo is saved at this size
+const val QUALITY = 88
+const val SQUARE_AT = .42f // where the photo square sits in the leftover height of the viewfinder
+
+// Colours are 0..255. edge: darkening towards the edges. leak: light in the top left corner
+class Film(val name: String, val sat: Float, val black: FloatArray, val white: FloatArray, val edge: Float, val leak: FloatArray)
+
+private fun rgb(r: Int, g: Int, b: Int) = floatArrayOf(r.toFloat(), g.toFloat(), b.toFloat())
+val FILMS = listOf(
+    Film("Classic", .86f, rgb(34, 32, 40), rgb(252, 246, 228), .16f, rgb(255, 217, 168)),
+    Film("Sunny", 1.02f, rgb(48, 28, 24), rgb(255, 240, 200), .12f, rgb(255, 217, 168)),
+    Film("Cool", .74f, rgb(26, 38, 54), rgb(236, 246, 244), .16f, rgb(216, 240, 255)),
+    Film("Mono", 0f, rgb(32, 31, 33), rgb(246, 245, 242), .2f, rgb(255, 255, 255)),
+)
+val Film.leakAlpha get() = if (name == "Mono") 48 / 255f else 56 / 255f
+
+const val S_CURVE = .45f
+const val SOFT = .9f // how much of the fine detail is blurred
+const val DETAIL = 300 // how small that blur is, in lines across the photo
+const val GLOW = .4f // how far light spills out of bright areas
+const val GRAIN = 26f // film grain, and how many grains fit across the photo
+const val GRAINS = 540
+const val FINE = 12f // very fine noise, in the saved photo only
+const val GRAIN_MOVES = 80L // the grain in the viewfinder moves every so many ms
+
+val ZOOMS = floatArrayOf(1f, 1.25f, 1.5f, 2f, 2.5f, 3f)
+const val ZOOM_GLIDE = 200
+const val ZOOM_REPEAT = 340L
+const val SWIPE_CONFIRM = 44f
+const val SWIPE_SETTLE = 220
+const val NAME_SHOWS = 1100L
+const val TOAST_SHOWS = 4200L
+const val SLIDE = 550 // between camera and gallery
+const val LIFT_UP = 460
+const val LIFT_DOWN = 360
+const val WIDEST = 620f // the widest a Polaroid gets up close
+
+val TILTS = floatArrayOf(-3f, 2.5f, -1.5f, 3.5f, -4f, 2f, -2.5f, 3f)
+val OFFSETS = floatArrayOf(4f, 26f, 0f, 18f, 30f, 6f, 22f, 10f)
+
+val INK = Color(0xFF2A2A2F)
+val MUTE = Color(0xFF6F6F78)
+val LINE = Color(0xFFD3D3DA)
+val HOT = Color(0xFFD5342A)
+val CLAY = Color(0xFFECECF0)
+val DIM = Color(0xA30B0B0D)
+val VEIL = Color(0xF5E9EAEF)
+val UNDEVELOPED = Color(0xFF3D4247)
+val WASH = Color(0xFF8B8A76)

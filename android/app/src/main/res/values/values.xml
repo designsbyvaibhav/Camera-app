@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Polaroid</string>
+    <color name="body">#F6F6F8</color>
+    <style name="Theme.App" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/body</item>
+    </style>
+</resources>

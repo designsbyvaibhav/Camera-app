@@ -37,4 +37,22 @@ There is no build step: any static host can serve this folder. Phones only allow
 | `js/store.js` | Saving photos (IndexedDB) |
 | `sw.js` | Opens without internet |
 
-The name "Camera app" is a placeholder, see the open questions in the plan.
+## Android app
+
+The `android` folder holds the native version (Kotlin, Compose, CameraX). It looks and works like the web
+version, with full photos from the phone's camera and the film looks painted on the graphics chip.
+
+    cd android
+    ./gradlew testDebugUnitTest    # rules, film looks and screens, no phone needed
+    ./gradlew assembleRelease      # app/build/outputs/apk/release/app-release.apk
+
+**The signing key is not in this repository.** Put `polaroid.jks` and `keystore.properties` in `android/`
+before building a release. An update only installs over the old app if it is signed with the same key, and
+uninstalling can remove the photos, so never lose it. Raise `versionCode` in `app/build.gradle.kts` for
+every update.
+
+Photos are files in the app's private storage. Once developed, each is also copied to `Pictures/Polaroid`
+in the phone's gallery (`Copies.kt`). Colours, timings and films are in `Settings.kt`. The film look exists
+twice and has to stay the same: `Develop.kt` for the photo and `Shaders.kt` for the viewfinder.
+
+The web version is still called "Camera app".

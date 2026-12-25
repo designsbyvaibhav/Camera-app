@@ -125,7 +125,9 @@ An Android app for taking Polaroid-style photos directly in the app. The Polaroi
 - **User flow is fixed:** open to the camera, press the shutter, done. Open the gallery when you want to look back.
 - **Cards show the whole photo inside a small white Polaroid frame**, not cropped.
 - **Visual style: modern and minimal**, based on REF-001 and REF-002. Not the toy-camera look of the first prototype. The camera screen adds realistic materials, based on REF-005, REF-006 and REF-008.
-- **Mobile app, Android.**
+- **Mobile app, Android.** Kotlin, in the `android` folder (chosen 25 Dec 2026 for the best camera and performance).
+- **Name: Polaroid.** It is a registered brand, so a public release would need another name.
+- **App icon:** a plain white Polaroid frame on red. It stays the same; Android can't show progress on it.
 
 ## Leaning towards
 
@@ -214,7 +216,6 @@ An Android app for taking Polaroid-style photos directly in the app. The Polaroi
 - Is 2 minutes of developing right? For comparison, Polaroid says its real film takes about 10 to 15 minutes in colour and 5 to 7 in black and white. (https://support.polaroid.com/hc/articles/115012396647)
 - Is there a limit on shots, like a real film pack?
 - Are the photos private, or can they be shared?
-- What is the app called? ("Polaroid" is a registered brand, so the released app will need its own name.)
 - Keep the shutter click sound?
 
 ## Next step

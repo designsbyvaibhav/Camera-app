@@ -1,0 +1,7 @@
+.gradle/
+build/
+local.properties
+# the signing key: whoever has it can sign updates, and it must never be lost
+*.jks
+*.keystore
+keystore.properties
