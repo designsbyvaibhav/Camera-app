@@ -10,6 +10,10 @@ import androidx.compose.runtime.setValue
 class State(val store: Store) {
     val shots = mutableStateListOf<Shot>() // newest first
     val waiting = mutableStateListOf<String>() // ids of photos that are not in storage yet
+    val voices = mutableStateListOf<String>() // ids of photos with a voice
+    var recording by mutableStateOf(false)
+    var seconds by mutableIntStateOf(0) // how long it has been recording
+    val levels = mutableStateListOf<Float>() // how loud it was, 0 to 1, newest last
     var gallery by mutableStateOf(false)
     var film by mutableIntStateOf(0)
     var live by mutableStateOf(false)

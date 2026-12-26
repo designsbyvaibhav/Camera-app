@@ -83,12 +83,13 @@ private fun Print(s: State, shot: Shot, width: Float, pad: Float, text: Float, t
         val c = 8 * z
         if (shade) { shadow(0f, 22f, 34f, -14f, Color(0x472A2A3A), c.dp.toPx()); shadow(0f, 1f, 2f, 0f, Color(0x142A2A3A), c.dp.toPx()) }
         drawRoundRect(Color.White, cornerRadius = CornerRadius(c.dp.toPx()))
-    }.semantics(mergeDescendants = true) { contentDescription = if (ready) "Photo taken ${shot.date}, ${shot.time}" else "Photo still developing" }) {
+    }.semantics(mergeDescendants = true) { contentDescription = (if (ready) "Photo taken ${shot.date}, ${shot.time}" else "Photo still developing") + if (shot.id in s.voices) ", with your voice" else "" }) {
         Spacer(Modifier.offset((pad * z).dp, (pad * z).dp).size((pic * z).dp).clip(RoundedCornerShape((4 * z).dp)).background(UNDEVELOPED).drawBehind {
             image?.let { drawImage(it, dstSize = IntSize(ceil(size.width).toInt(), ceil(size.height).toInt()), alpha = picture(p), filterQuality = FilterQuality.High) }
             val w = wash(p); if (w > 0) drawRect(WASH, alpha = w)
         })
         Box(Modifier.offset(y = ((pad + pic) * z).dp).size((width * z).dp, (strip * z).dp).clearAndSetSemantics {}) {
+            if (shot.id in s.voices) Icon((17 * z).dp, MUTE, 1.8f, *Icons.voice, modifier = Modifier.align(Alignment.CenterEnd).padding(end = (pad * z).dp).graphicsLayer { alpha = 1 - (close?.invoke() ?: 0f).coerceIn(0f, 1f) })
             if (!ready) Row(Modifier.fillMaxWidth().padding(top = ((top - 2) * z).dp), Arrangement.Center, Alignment.CenterVertically) {
                 Spacer(Modifier.size((17 * z).dp).drawBehind {
                     val w = 2.4f * z.dp.toPx(); val r = Size(size.width - w, size.height - w); val o = Offset(w / 2, w / 2)
@@ -116,7 +117,7 @@ private fun Lying.place(): Place? {
 }
 
 @Composable
-fun GalleryScreen(s: State, keep: suspend (Shot) -> Unit, back: () -> Unit, startCards: Boolean = false) {
+fun GalleryScreen(s: State, keep: suspend (Shot) -> Unit, play: suspend (Shot, (Float) -> Unit) -> Unit, back: () -> Unit, startCards: Boolean = false) {
     var cards by remember { mutableStateOf(startCards) }
     var up by remember { mutableStateOf<Shot?>(null) }; val lift = remember { Animatable(0f) }; val scope = rememberCoroutineScope()
     val lying = remember { HashMap<String, Lying>() }; val time = rememberLazyListState(); val card = rememberLazyListState()
@@ -213,6 +214,18 @@ fun GalleryScreen(s: State, keep: suspend (Shot) -> Unit, back: () -> Unit, star
             val ready = developed(x, now) >= 1f && x.id !in s.waiting
             var saving by remember { mutableStateOf(false) }
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 24.dp + bottom).graphicsLayer { compositingStrategy = CompositingStrategy.ModulateAlpha; alpha = lift.value.coerceIn(0f, 1f) }) {
+                if (x.id in s.voices) {
+                    var at by remember { mutableFloatStateOf(0f) }; var job by remember { mutableStateOf<Job?>(null) }; val here = rememberCoroutineScope()
+                    LaunchedEffect(going) { if (going) job?.cancel() }
+                    val on = job != null
+                    Pressable(if (on) "Stop your voice" else "Play your voice", Modifier.size(62.dp).align(Alignment.CenterStart), {
+                        floating(size.width / 2); pressed(it, size.width / 2)
+                        if (on) { val w = 2.5f.dp.toPx(); val i = 5.dp.toPx(); drawArc(INK, -90f, 360 * at, false, Offset(i, i), Size(size.width - 2 * i, size.height - 2 * i), style = Stroke(w, cap = StrokeCap.Round)) }
+                    }, {
+                        val now = job
+                        if (now != null) now.cancel() else if (!going) { at = 0f; job = here.launch { try { play(x) { at = it } } finally { job = null } } }
+                    }) { Icon(24.dp, Color(0xFF6C6C74), 1.7f, *(if (on) Icons.stop else Icons.play)) }
+                }
                 val round: DrawScope.(Float) -> Unit = { floating(size.width / 2); pressed(it, size.width / 2) }
                 Pressable("Close", Modifier.size(62.dp).align(Alignment.Center), round, ::lower) { Icon(24.dp, Color(0xFF6C6C74), 1.7f, *Icons.close) }
                 Pressable("Save to your phone", Modifier.size(62.dp).align(Alignment.CenterEnd), round, {

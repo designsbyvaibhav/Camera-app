@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 
 // The soft white material everything is made of. Sizes and blurs are written as in styles.css.
@@ -76,16 +77,31 @@ private fun DrawScope.shallow(corner: Float) =
     }
 
 // the shutter: the body swells up around it, then dips in like a thumbprint in clay
-fun DrawScope.shutter(pressed: Float) {
-    val c = size.width / 2
+// red: 1 while recording. Drawn wider, it becomes a long button with round ends
+fun DrawScope.shutter(pressed: Float, red: Float = 0f) {
+    val c = size.height / 2
     shadow(5f, 7f, 11f, 0f, Color(0x7AA3A7B6), c); shadow(13f, 17f, 28f, 1f, Color(0xA69A9EAE), c); shadow(-9f, -11f, 22f, 3f, Color.White, c)
-    drawCircle(CLAY)
+    drawPath(path(Rect(Offset.Zero, size), c), CLAY)
     dip(3f, 1.6f, c, slanted(140f, size, .06f to Color(0xFFAEB2C0), .36f to Color(0xFFCDD0D9), .62f to Color(0xFFE9EAEF), .9f to Color(0xFFFDFDFF))) { r, k ->
         inner(-6f, -8f, 12f, Color.White, k, r); inner(5f, 7f, 12f, Color(0x668F94A5), k, r)
     }
     if (pressed > 0) dip(3f, 1.6f, c, slanted(140f, size, .04f to Color(0xFF9398A9), .4f to Color(0xFFB9BDC9), .7f to Color(0xFFD9DBE2), .94f to Color(0xFFF0F1F5)), pressed) { r, k ->
         inner(-4f, -5f, 9f, Color.White.copy(alpha = .69f * pressed), k, r); inner(8f, 11f, 18f, Color(0xFF7B8094).copy(alpha = .65f * pressed), k, r)
     }
+    if (red > 0) dip(3f, 1.6f, c, slanted(160f, size, 0f to Color(0xFFB92820), .5f to HOT, 1f to Color(0xFFE5483C)), red) { r, k ->
+        inner(4f, 6f, 12f, Color(0xFF7A120C).copy(alpha = .5f * red), k, r); inner(-3f, -4f, 8f, Color(0xFFFF9A8E).copy(alpha = .45f * red), k, r)
+    }
+}
+// White wave lines, one per level. outwards: they start in the middle and travel to both sides; otherwise they travel to the left
+fun DrawScope.waves(levels: List<Float>, from: Float, to: Float, outwards: Boolean, alpha: Float) {
+    val w = 3.dp.toPx(); val step = 7.dp.toPx(); val mid = size.height / 2; val tall = size.height * .56f; val fade = 26.dp.toPx()
+    fun line(x: Float, back: Int) {
+        val h = w + (tall - w) * (levels.getOrNull(levels.size - 1 - back) ?: 0f)
+        val a = (min(x - from, to - x) / fade).coerceIn(0f, 1f) * alpha
+        if (a > 0) drawLine(Color.White.copy(alpha = a), Offset(x, mid - (h - w) / 2), Offset(x, mid + (h - w) / 2 + .01f), w, StrokeCap.Round)
+    }
+    if (outwards) { val m = (from + to) / 2; var i = 0; while (m + i * step < to) { line(m + i * step, i); if (i > 0) line(m - i * step, i); i++ } }
+    else { var i = 0; while (to - i * step > from) { line(to - i * step, i); i++ } }
 }
 // gallery and zoom on the camera
 fun DrawScope.key(corner: Float) {
@@ -116,6 +132,8 @@ object Icons {
     val camera = arrayOf("M3 8h4l2-3h6l2 3h4v11H3z", circle(12f, 13f, 3.6f))
     val time = arrayOf("M5 3v18", "M9.7 3.44l7.96-.84.73 6.96-7.96.84z", "M11.88 13.6l7.96.84-.73 6.96-7.96-.84z")
     val cards = arrayOf("M5 4h14a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-1.5 1.5h-14a1.5 1.5 0 0 1-1.5-1.5v-4a1.5 1.5 0 0 1 1.5-1.5z", "M5 14h14a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-1.5 1.5h-14a1.5 1.5 0 0 1-1.5-1.5v-4a1.5 1.5 0 0 1 1.5-1.5z", "M9 4v7M9 14v7")
+    val voice = arrayOf("M4 10.5v3M8 7.5v9M12 4.5v15M16 8.5v7M20 10.5v3")
+    val play = arrayOf("M8.5 5.5v13l10.5-6.5z"); val stop = arrayOf("M7.5 7.5h9v9h-9z")
     val close = arrayOf("M6 6l12 12M18 6L6 18")
     val save = arrayOf("M12 4v11M7.5 10.8l4.5 4.5 4.5-4.5M4.5 16.5v2a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2")
 }

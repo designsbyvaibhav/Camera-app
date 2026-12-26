@@ -31,6 +31,15 @@ const val GRAINS = 1080
 const val FINE = 4f // very fine noise, in the saved photo only
 const val GRAIN_MOVES = 80L // the grain in the viewfinder moves every so many ms
 
+// Holding the shutter takes the photo and records a voice with it. All in ms.
+const val VOICE_HOLD = 350L // held this long, it is no longer a tap
+const val VOICE_AFTER = 150L // recording starts this long after the click
+const val VOICE_LEAST = 700L // anything shorter was a slow tap, not a voice
+const val VOICE_MOST = 60 // in seconds
+const val VOICE_BEAT = 60L // a new wave line every so many ms
+const val VOICE_OPEN = 320 // the shutter stretching into the red recording button
+var look = 0 // TRYING OUT
+
 val ZOOMS = floatArrayOf(1f, 1.25f, 1.5f, 2f, 2.5f, 3f)
 const val ZOOM_GLIDE = 200
 const val ZOOM_REPEAT = 340L

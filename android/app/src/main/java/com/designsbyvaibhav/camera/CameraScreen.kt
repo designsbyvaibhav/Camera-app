@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -21,15 +22,19 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.*
 import kotlin.math.abs
@@ -38,7 +43,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sign
 
 @Composable
-fun CameraScreen(s: State, finder: Finder?, feel: Feel?, zoomTo: (Float) -> Unit, shoot: (Size) -> Boolean, open: () -> Unit) {
+fun CameraScreen(s: State, finder: Finder?, feel: Feel?, zoomTo: (Float) -> Unit, shoot: (Size, Boolean) -> Boolean, endVoice: () -> Unit, open: () -> Unit) {
     val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf("") }; var shown by remember { mutableStateOf(false) }; var labels by remember { mutableIntStateOf(0) }
     fun label(t: String) { name = t; shown = true; labels++ }
@@ -48,11 +53,19 @@ fun CameraScreen(s: State, finder: Finder?, feel: Feel?, zoomTo: (Float) -> Unit
     var glass by remember { mutableStateOf(Rect.Zero) }; var gallery by remember { mutableStateOf(Rect.Zero) }
     val blink = remember { Animatable(0f) }; val fly = remember { Animatable(1f) }; val nudge = remember { Animatable(1f) }
 
-    fun press() {
-        if (!shoot(glass.size)) return
+    fun press(voice: Boolean = false): Boolean {
+        if (!shoot(glass.size, voice)) return false
         scope.launch { blink.snapTo(1f); blink.animateTo(0f, keyframes { durationMillis = 260; 1f at 143 using LinearEasing }) }
         if (!s.still) scope.launch { fly.snapTo(0f); fly.animateTo(1f, tween(560, 110, LinearEasing)) }
         scope.launch { delay(400); nudge.animateTo(1f, keyframes { durationMillis = 450; .94f at 157 }) }
+        return true
+    }
+
+    val view = LocalView.current
+    LaunchedEffect(s.recording) {
+        view.keepScreenOn = s.recording; s.seconds = 0
+        if (s.recording) s.levels.clear()
+        if (s.recording) { while (s.seconds < VOICE_MOST) { delay(1000); s.seconds++ }; endVoice() }
     }
 
     /* films: the next one wipes in under the finger */
@@ -69,10 +82,18 @@ fun CameraScreen(s: State, finder: Finder?, feel: Feel?, zoomTo: (Float) -> Unit
     }
     fun use(k: Int) { s.film = k; wipe(0f) }
 
+    // the shutter stretches into a red button while it records, and the keys next to it make room
+    val stretch by animateFloatAsState(if (s.recording) 1f else 0f, if (s.still) snap() else tween(VOICE_OPEN, easing = CubicBezierEasing(.25f, 1.15f, .4f, 1f)))
+    fun GraphicsLayerScope.aside(way: Int) {
+        val o = stretch.coerceIn(0f, 1f)
+        if (look == 1) { translationX = way * 34.dp.toPx() * o; scaleX = 1 - .46f * o; scaleY = scaleX; alpha = 1 - .35f * o }
+        else { translationX = way * 40.dp.toPx() * o; alpha = 1 - (o * 1.6f).coerceAtMost(1f) }
+    }
+
     BoxWithConstraints(Modifier.fillMaxSize().drawBehind { body() }) {
         val inset = WindowInsets.safeDrawing.asPaddingValues(); val top = inset.calculateTopPadding(); val bottom = inset.calculateBottomPadding()
         val key = min(104f, min(maxHeight.value * .145f, maxWidth.value * .27f)).dp; val panel = min(176f, maxHeight.value * .245f).dp
-        val corner = key * .2f
+        val corner = key * .2f; val room = maxWidth - 18.dp
         Column(Modifier.fillMaxSize().padding(start = 9.dp, end = 9.dp, top = 9.dp + top)) {
             Box(Modifier.weight(1f).fillMaxWidth().drawBehind {
                 val c = 38.dp.toPx()
@@ -117,18 +138,22 @@ fun CameraScreen(s: State, finder: Finder?, feel: Feel?, zoomTo: (Float) -> Unit
                         if (blink.value > 0) drawRect(Color.Black, alpha = blink.value)
                     })
                     val a by animateFloatAsState(if (shown) 1f else 0f, tween(if (shown) 120 else 450))
-                    BasicText(name, Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp).graphicsLayer { alpha = a }.clearAndSetSemantics {},
+                    BasicText(name, Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp).graphicsLayer { alpha = if (s.recording) 0f else a }.clearAndSetSemantics {},
                         style = TextStyle(Color.White, 24.sp, FontWeight.SemiBold, fontFamily = NUM, shadow = Shadow(Color(0xBB000000), Offset(0f, 2f), 16f)))
+                    if (s.recording && look != 2) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp).clearAndSetSemantics {}, verticalAlignment = Alignment.CenterVertically) {
+                        Spacer(Modifier.size(11.dp).drawBehind { drawCircle(HOT) }); Spacer(Modifier.width(9.dp))
+                        BasicText("%d:%02d".format(s.seconds / 60, s.seconds % 60), style = TextStyle(Color.White, 24.sp, FontWeight.SemiBold, fontFamily = NUM, fontFeatureSettings = "tnum", shadow = Shadow(Color(0xBB000000), Offset(0f, 2f), 16f)))
+                    }
                 }
             }
             Row(Modifier.fillMaxWidth().height(panel + bottom).padding(bottom = 6.dp + bottom), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f), Alignment.Center) {
+                Box(Modifier.weight(1f).graphicsLayer { aside(-1) }, Alignment.Center) {
                     val n = s.shots.size
                     Pressable("Open the gallery" + if (n > 0) ", $n photo${if (n == 1) "" else "s"}" else "", Modifier.size(key).onGloballyPositioned { gallery = it.boundsInRoot() }.graphicsLayer { scaleX = nudge.value; scaleY = nudge.value },
                         { key(corner.toPx()); pressed(it, corner.toPx()) }, open) { Icon(32.dp, Color(0xFF74747C), 1.5f, *Icons.gallery) }
                 }
-                Pressable("Take a photo", Modifier.size(key), { shutter(it) }, ::press) {}
-                Box(Modifier.weight(1f), Alignment.Center) { Zoom(key, corner, s, feel, ::label, zoomTo) }
+                Shutter(s, Modifier.zIndex(1f).size(key), stretch, room, ::press, endVoice)
+                Box(Modifier.weight(1f).graphicsLayer { aside(1) }, Alignment.Center) { Zoom(key, corner, s, feel, ::label, zoomTo) }
             }
         }
         Fly(fly.value, glass, gallery)
@@ -141,6 +166,37 @@ fun Pressable(what: String, modifier: Modifier, draw: androidx.compose.ui.graphi
     val touch = remember { MutableInteractionSource() }; val down by touch.collectIsPressedAsState()
     val p by animateFloatAsState(if (down) 1f else 0f, tween(if (down) 50 else 200))
     Box(modifier.drawBehind { draw(p) }.clickable(touch, null, role = Role.Button, onClick = onClick).semantics { contentDescription = what }, Alignment.Center, content = content)
+}
+
+// A tap takes a photo. Held down, it takes the photo and then records until it is let go.
+@Composable
+private fun Shutter(s: State, modifier: Modifier, open: Float, room: Dp, press: (Boolean) -> Boolean, endVoice: () -> Unit) {
+    var down by remember { mutableStateOf(false) }; val p by animateFloatAsState(if (down) 1f else 0f, tween(if (down) 50 else 200))
+    val take by rememberUpdatedState(press); val end by rememberUpdatedState(endVoice)
+    val ink = androidx.compose.ui.text.rememberTextMeasurer()
+    Box(modifier.drawBehind {
+        val wide = if (look == 1) room.toPx() * .62f else room.toPx() - 12.dp.toPx()
+        val out = (wide - size.width).coerceAtLeast(0f) / 2 * open; val low = if (look == 1) 0f else size.height * .1f * open.coerceIn(0f, 1f)
+        inset(-out, low, -out, low) {
+            shutter(p, open.coerceIn(0f, 1f)); val a = ((open - .45f) / .55f).coerceIn(0f, 1f)
+            val e = 22.dp.toPx()
+            if (look == 2) {
+                waves(s.levels, e, size.width - 92.dp.toPx(), false, a)
+                val t = ink.measure("%d:%02d".format(s.seconds / 60, s.seconds % 60), TextStyle(Color.White, 26.sp, FontWeight.SemiBold, fontFamily = NUM, fontFeatureSettings = "tnum"))
+                drawText(t, Color.White, Offset(size.width - 30.dp.toPx() - t.size.width, (size.height - t.size.height) / 2), a)
+            } else waves(s.levels, e, size.width - e, true, a)
+        }
+    }
+        .semantics { contentDescription = "Take a photo. Hold to add your voice"; role = Role.Button; onClick { take(false) } }
+        .pointerInput(Unit) { awaitEachGesture {
+            awaitFirstDown(); down = true; var voice = false
+            try {
+                var tap = false
+                val over = withTimeoutOrNull(VOICE_HOLD) { tap = waitForUpOrCancellation() != null; true }
+                if (tap) take(false)
+                else if (over == null) { voice = take(true); do { val e = awaitPointerEvent() } while (e.changes.any { it.pressed }) }
+            } finally { down = false; if (voice) end() }
+        } })
 }
 
 @Composable

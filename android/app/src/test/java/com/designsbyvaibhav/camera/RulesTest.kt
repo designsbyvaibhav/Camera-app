@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.net.Uri
+import android.os.SystemClock
 import android.provider.MediaStore
 import org.junit.Assert.*
 import org.junit.Test
@@ -20,6 +21,8 @@ import org.robolectric.shadows.ShadowContentResolver
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.file.Files
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
 @RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [35])
@@ -117,5 +120,16 @@ class RulesTest {
         assertTrue(info.services.orEmpty().none { it.name.startsWith("com.designsbyvaibhav") })
         val manifest = File("src/main/AndroidManifest.xml").readText()
         assertTrue("android:hasFragileUserData=\"false\"" in manifest); assertTrue("android:allowBackup=\"false\"" in manifest)
+    }
+
+    @Test fun `a voice is kept with its photo, but a slow tap leaves nothing behind`() {
+        val c = RuntimeEnvironment.getApplication(); val v = Voices(c.filesDir); val r = Recorder(c, v)
+        fun record(id: String, ms: Long): Boolean {
+            val go = LinkedBlockingQueue<Boolean>(); r.start(id) { go.add(it) }; assertTrue(go.poll(5, TimeUnit.SECONDS)!!)
+            v.part(id).writeText("sound"); SystemClock.sleep(ms); r.stop { x, kept -> assertEquals(id, x); go.add(kept) }; return go.poll(5, TimeUnit.SECONDS)!!
+        }
+        assertFalse(record("tap", 100)); assertFalse(v.part("tap").exists()); assertEquals(emptyList<String>(), v.all())
+        assertTrue(record("a", 1000)); assertEquals(listOf("a"), Voices(c.filesDir).all()); assertEquals("sound", v.file("a").readText())
+        assertTrue(v.file("a").path.startsWith(c.dataDir.path))
     }
 }
