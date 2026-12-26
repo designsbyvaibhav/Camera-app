@@ -147,7 +147,7 @@ The owner decides when these are built. Until they ask for it, show images only:
 - The handwritten messages are smaller: size 16 instead of 28, on every screen.
 - While a photo develops there is no ring and no time left. The Polaroid looks finished, with its date and time, and a blue pen slowly draws a line around the photo, starting at the top left. When the line is closed, the photo is ready and the line fades. The same in the timeline, in Cards and up close. (Chosen from five ideas.)
 - Developing takes 1.5 minutes instead of 2.
-- The headings in the gallery are quieter, so the Polaroids get the attention: Instrument Sans (free, a little narrow: width 86). The month is 14.5, semi-bold (600), `#45454D`. The days are 12, weight 470, `#5E5E67`, with the weekday in `#7F7F88`. "Today" is no longer red and there is no dot before the weekday.
+- The headings in the gallery are quieter, so the Polaroids get the attention: Instrument Sans (free, a little narrow: width 86). The month is 14.5, semi-bold (600), `#45454D`. The days are 12, weight 470, `#5E5E67`, and only the date: no weekday. "Today" is no longer red.
 
 ## Leaning towards
 
