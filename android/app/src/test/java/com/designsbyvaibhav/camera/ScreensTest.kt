@@ -127,12 +127,12 @@ class ScreensTest {
         change { s.live = true }; rule.waitForIdle(); rule.mainClock.autoAdvance = false; val key = rule.onNodeWithContentDescription(SHUTTER)
         key.performTouchInput { down(center) }; pass(100); key.performTouchInput { up() }; pass(1000)
         assertEquals(listOf(false), took); assertEquals(0, ended)
-        key.performTouchInput { down(center) }; pass(300); assertEquals(1, took.size); for (i in 0..27) { pass(32); snap("open%02d".format(i)) }; repeat(100) { pass(64); if (it > 80) snap("wave%03d".format(it)); change { s.hear(kotlin.math.abs(kotlin.math.sin(it * .13f) * kotlin.math.sin(it * .47f + 1))) } }; snap("recording")
+        key.performTouchInput { down(center) }; pass(300); assertEquals(1, took.size); for (i in 0..27) { pass(32); snap("open%02d".format(i)) }; assertEquals(VOICE_MOST, s.left); repeat(100) { pass(64); if (it > 80) snap("wave%03d".format(it)); change { s.hear(kotlin.math.abs(kotlin.math.sin(it * .13f) * kotlin.math.sin(it * .47f + 1))) } }; snap("recording"); assertEquals(VOICE_MOST - 7, s.left)
         for (k in listOf("Zoom in", "Open the gallery")) rule.onNodeWithContentDescription(k, substring = true).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         pass(300); assertFalse(zoomed); assertFalse(s.gallery) // the hidden keys do nothing
         assertEquals(listOf(false, true), took); assertEquals(0, ended)
         key.performTouchInput { up() }; rule.waitForIdle(); for (i in 0..31) { pass(32); snap("shut%02d".format(i)) }; assertEquals(1, ended); assertEquals(2, took.size)
-        key.performTouchInput { down(center) }; pass(VOICE_MOST * 1000L + 2000); assertFalse(s.recording); key.performTouchInput { up() }; pass(100)
+        key.performTouchInput { down(center) }; pass(VOICE_MOST * 1000L - 500); assertTrue(s.recording); assertEquals(1, s.left); pass(2500); assertFalse(s.recording); key.performTouchInput { up() }; pass(100)
         assertEquals(3, took.size)
     }
 

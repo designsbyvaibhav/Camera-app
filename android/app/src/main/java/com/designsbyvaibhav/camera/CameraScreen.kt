@@ -222,7 +222,7 @@ private fun Shutter(s: State, modifier: Modifier, open: () -> Float, room: Dp, p
                     val g = ((o - .1f) / .9f).coerceAtLeast(0f); val w = h + (wide - h) * g; val left = center.x - w / 2; val right = center.x + w / 2; val a = ((o - .68f) / .3f).coerceIn(0f, 1f)
                     red(red, Offset(center.x.roundToInt().toFloat(), center.y), w, h + (low - h) * g, (o * 10).coerceAtMost(1f))
                     if (a > 0) {
-                        val t = ink.measure("%d:%02d".format(s.seconds / 60, s.seconds % 60), TextStyle(Color.White, size, FontWeight.SemiBold, fontFamily = NUM, fontFeatureSettings = "tnum"))
+                        val t = ink.measure("%d:%02d".format(s.left / 60, s.left % 60), TextStyle(Color.White, size, FontWeight.SemiBold, fontFamily = NUM, fontFeatureSettings = "tnum"))
                         val x = right - 28.dp.toPx() - t.size.width; drawText(t, Color.White, Offset(x, center.y - t.size.height / 2f), a)
                         waves(s.levels, left + 20.dp.toPx(), x - 14.dp.toPx(), step, a)
                     }

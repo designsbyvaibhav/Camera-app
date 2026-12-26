@@ -14,6 +14,7 @@ class State(val store: Store) {
     var wave: suspend (String) -> Wave? = { null } // what the voice with a photo looks like
     var recording by mutableStateOf(false)
     var seconds by mutableIntStateOf(0) // how long it has been recording
+    val left get() = VOICE_MOST - seconds // what the shutter shows: it counts down
     var beats by mutableIntStateOf(0) // how many levels there have been
     val levels = mutableStateListOf<Float>() // how loud it was, 0 to 1, newest last
     var gallery by mutableStateOf(false)
