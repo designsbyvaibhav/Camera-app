@@ -144,6 +144,7 @@ An Android app for taking Polaroid-style photos directly in the app. The Polaroi
 The owner decides when these are built. Until they ask for it, show images only: don't change the app and don't make an APK (decided 26 Dec 2026).
 
 - The Polaroid in the save choice has no voice icon, because the saved Polaroid doesn't have one either.
+- The handwritten messages are smaller: size 16 instead of 28.
 
 ## Leaning towards
 
