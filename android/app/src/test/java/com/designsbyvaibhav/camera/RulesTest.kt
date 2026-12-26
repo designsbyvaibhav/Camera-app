@@ -96,10 +96,9 @@ class RulesTest {
         }
     }
 
-    @Test fun `developing takes two minutes from the shutter, and the words follow`() {
+    @Test fun `developing takes a minute and a half from the shutter`() {
         val s = newShot(1_000_000_000, 0, "Classic"); fun at(sec: Int) = developed(s, s.t + sec * 1000)
-        assertEquals(0f, picture(at(14)), 0f); assertEquals(.22f, picture(at(54)), .001f); assertEquals(1f, picture(at(120)), 0f); assertEquals(0f, wash(at(120)), 0f)
-        assertEquals("2 min left", left(at(0))); assertEquals("60 sec left", left(at(60))); assertEquals("50 sec left", left(at(70))); assertEquals("Almost there", left(at(112)))
+        assertEquals(0f, picture(at(10)), 0f); assertEquals(.22f, picture(at(40)), .01f); assertTrue(at(89) < 1f); assertEquals(1f, picture(at(90)), 0f); assertEquals(0f, wash(at(90)), 0f)
         assertEquals("clock moved back", 1f, developed(s, s.t - 10 * DEVELOP), 0f); assertEquals(1f, developed(s, s.t + 3_600_000), 0f)
     }
 

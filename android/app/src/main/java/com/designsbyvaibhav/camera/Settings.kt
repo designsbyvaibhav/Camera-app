@@ -6,7 +6,7 @@ import androidx.compose.ui.graphics.Color
 // The numbers match js/settings.js and styles.css of the web version, except that photos here are
 // sharper and have less grain (decided after trying it on a phone).
 
-const val DEVELOP = 120_000L // how long a photo develops, in ms, from the moment it was taken
+const val DEVELOP = 90_000L // how long a photo develops, in ms, from the moment it was taken
 const val PHOTO = 2160 // photos are saved at up to this size, and never enlarged beyond what the camera saw
 const val SMALLEST = 1080 // or this, when the camera gives less
 const val QUALITY = 95

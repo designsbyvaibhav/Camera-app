@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
@@ -48,9 +47,12 @@ private fun style(size: Float, colour: Color, bold: Boolean = false, line: Float
     TextStyle(colour, size.sp, if (bold) FontWeight.SemiBold else FontWeight.Medium, fontFamily = NUM, textAlign = TextAlign.Center, lineHeight = (size * line).sp,
         platformStyle = androidx.compose.ui.text.PlatformTextStyle(false), lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None))
 
+// The headings stay quiet, so the Polaroids get the attention.
+private fun quiet(size: Float, colour: Color, bold: Boolean = false) = style(size, colour, bold).copy(fontFamily = QUIET)
+
 private val hour = DateTimeFormatter.ofPattern("h:mm a", Locale.US); private val monthly = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.UK)
 private val daily = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.UK)
-private val date = DateTimeFormatter.ofPattern("d MMMM", Locale.UK); private val whole = DateTimeFormatter.ofPattern("EEEE", Locale.UK)
+private val date = DateTimeFormatter.ofPattern("d MMMM", Locale.UK)
 val Shot.time: String get() = whenTaken.format(hour).lowercase(); val Shot.date: String get() = whenTaken.format(daily)
 private val Shot.today get() = whenTaken.toLocalDate() == LocalDate.now()
 
@@ -64,14 +66,21 @@ private fun along(p: Float, vararg k: Pair<Float, Float>): Float {
 }
 fun picture(p: Float) = along(p, 0f to 0f, .12f to 0f, .45f to .22f, .75f to .6f, 1f to 1f)
 fun wash(p: Float) = along(p, 0f to 0f, .06f to 0f, .35f to .4f, .75f to .28f, 1f to 0f)
-fun left(p: Float): String { val c = ceil((1 - p) * DEVELOP / 1000 - .01f).toInt(); return if (c > 60) "${ceil(c / 60f).toInt()} min left" else if (c > 10) "${ceil(c / 10f).toInt() * 10} sec left" else "Almost there" }
 
 private val cache = object : LruCache<String, ImageBitmap>(64 * 1024) { override fun sizeOf(k: String, v: ImageBitmap) = v.width * v.height * 4 / 1024 }
 
 private fun gone(close: Float) = (1 - close / .4f).coerceIn(0f, 1f)
-private fun DrawScope.ring(p: Float, w: Float) {
-    val r = Size(size.width - w, size.height - w); val o = Offset(w / 2, w / 2)
-    drawArc(Color(0xFFDCDCE1), 0f, 360f, false, o, r, style = Stroke(w)); drawArc(INK, -90f, 360 * p, false, o, r, style = Stroke(w))
+// While a photo develops, a pen draws a line around it. When it is back where it began, the photo is ready.
+private fun DrawScope.around(p: Float, seed: Int, alpha: Float) {
+    val w = size.width; val out = max(w * .021f, 2.7f.dp.toPx()); val pen = max(w * .0045f, .95f.dp.toPx()); val r = kotlin.random.Random(seed); fun off(k: Float) = (r.nextFloat() - .5f) * w * k
+    val a = w * SIDE - out; val b = w * HEAD - out; val c = w * (1 - SIDE) + out; val d = w * (HEAD + 1 - 2 * SIDE) + out
+    val line = Path().apply {
+        moveTo(a - w * .004f, b + off(.004f)); var x0 = a; var y0 = b
+        fun to(x: Float, y: Float) { val n = 6; for (i in 1..n) { val t = i / n.toFloat(); val e = if (i == n) 0f else .0045f; lineTo(x0 + (x - x0) * t + if (y == y0) 0f else off(e), y0 + (y - y0) * t + if (x == x0) 0f else off(e)) }; x0 = x; y0 = y }
+        to(c, b); to(c, d); to(a, d); to(a, b - w * .008f)
+    }
+    val style = Stroke(pen, cap = StrokeCap.Round, join = StrokeJoin.Round); drawPath(line, PEN, .13f * alpha, style)
+    val m = PathMeasure().apply { setPath(line, false) }; drawPath(Path().also { m.getSegment(0f, m.length * p, it) }, PEN, alpha, style)
 }
 
 // close: 0 is lying in the gallery, 1 is up close. tiny: too small to write on, so that only shows up close. zoom: how much bigger it is than the small one
@@ -99,20 +108,17 @@ private fun Print(s: State, shot: Shot, width: Float, modifier: Modifier = Modif
             val w = wash(p); if (w > 0) drawRect(WASH, alpha = w)
         })
         Box(Modifier.offset(y = ((head + pic) * z).dp).size((width * z).dp, (strip * z).dp).clearAndSetSemantics {}) {
-            if (shot.id in s.voices) Icon(((if (tiny) 13 else 17) * z).dp, PEN, 1.8f, *Icons.voice, modifier = Modifier.align(if (tiny && ready) Alignment.Center else Alignment.CenterEnd).padding(end = if (tiny && ready) 0.dp else (pad * z).dp).graphicsLayer { alpha = gone(close()) })
+            if (shot.id in s.voices) Icon(((if (tiny) 13 else 17) * z).dp, PEN, 1.8f, *Icons.voice, modifier = Modifier.align(if (tiny) Alignment.Center else Alignment.CenterEnd).padding(end = if (tiny) 0.dp else (pad * z).dp).graphicsLayer { alpha = gone(close()) })
             fun here() = if (tiny) ((close() - .4f) / .6f).coerceIn(0f, 1f) else 1f // the writing comes when the marks have gone
-            if (tiny && !ready) Spacer(Modifier.align(Alignment.Center).size((12 * z).dp).graphicsLayer { alpha = gone(close()) }.drawBehind { ring(p, 2 * z.dp.toPx()) })
             if (tiny && !big) Unit
-            else if (!ready) Row(Modifier.fillMaxSize().graphicsLayer { alpha = here() }, Arrangement.Center, Alignment.CenterVertically) {
-                Spacer(Modifier.size((17 * z).dp).drawBehind { ring(p, 2.4f * z.dp.toPx()) })
-                Spacer(Modifier.width((8 * z).dp)); BasicText(if (p >= 1f) "Almost there" else left(p), style = style(width * .078f * z, INK).copy(fontFeatureSettings = "tnum"))
-            } else {
+            else {
                 // faded with its colour: a layer would cut off letters that reach outside their line
                 @Composable fun line(t: String, big: Float, space: Float, at: Float) =
                     BasicText(t, Modifier.fillMaxWidth().align(Alignment.Center).offset(y = (strip * z * (at - .5f)).dp), color = { PEN.copy(alpha = here()) }, style = style(width * z * big, PEN).copy(letterSpacing = space.em, fontFamily = HAND, fontWeight = FontWeight.Normal))
                 line(shot.date, DATE_SIZE, 0f, DATE_AT); line(shot.time, TIME_SIZE, TIME_SPACE, TIME_AT)
             }
         }
+        val pen by animateFloatAsState(if (ready) 0f else 1f, tween(900)); if (pen > 0) Spacer(Modifier.fillMaxSize().drawBehind { around(p, shot.id.hashCode(), pen) })
         player?.invoke()
     }
 }
@@ -144,7 +150,7 @@ private fun Choice(s: State, x: Shot, words: String, modifier: Modifier, polaroi
             Box(Modifier.height(132.dp), Alignment.Center) { look() }
             BasicText(what, Modifier.padding(top = 12.dp), style = style(17f, INK))
         }
-        one("Polaroid", "Save the Polaroid", polaroid) { Print(s, x, 92f) }
+        one("Polaroid", "Save the Polaroid", polaroid) { Print(s, x, 92f, close = { 1f }) }
         one("A4 poster", "Make an A4 poster", poster) { Sheet(posterOf(s, x, words, 300), Modifier.size(92.dp, 130.dp)) }
     }
 }
@@ -264,7 +270,7 @@ fun GalleryScreen(s: State, keep: suspend (Shot) -> Unit, play: suspend (Shot, F
             val first by remember(list) { derivedStateOf { val i = list.layoutInfo; i.visibleItemsInfo.lastOrNull { it.offset < 52 * i.viewportSize.width / W }?.index ?: 0 } }
             Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to Color(0xFFF5F5F7), .62f to Color(0xFFF5F5F7), 1f to Color(0x00F5F5F7))).padding(top = 28.dp + top, bottom = 26.dp), Alignment.Center) {
                 val month by animateFloatAsState(if (s.message != null && !s.stays) 0f else 1f, tween(200)) // it makes room for a message
-                BasicText((if (cards) s.shots.getOrNull(first) else days.getOrNull(first)?.first()?.value)?.whenTaken?.format(monthly) ?: "", Modifier.graphicsLayer { alpha = month }.semantics { heading() }, style = style(21f, INK, true, 1.1f))
+                BasicText((if (cards) s.shots.getOrNull(first) else days.getOrNull(first)?.first()?.value)?.whenTaken?.format(monthly) ?: "", Modifier.graphicsLayer { alpha = month }.semantics { heading() }, style = quiet(14.5f, Color(0xFF45454D), true))
             }
         }
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 24.dp + bottom), Arrangement.SpaceBetween) {
@@ -330,11 +336,7 @@ fun GalleryScreen(s: State, keep: suspend (Shot) -> Unit, play: suspend (Shot, F
 
 @Composable
 private fun Day(x: Shot) = Row(Modifier.padding(start = (EDGE + 2).dp, bottom = 15.dp).height(24.dp).semantics(mergeDescendants = true) { heading() }, verticalAlignment = Alignment.CenterVertically) {
-    if (x.today) BasicText("Today", style = style(20f, HOT, true)) else {
-        BasicText(x.whenTaken.format(date), style = style(20f, INK, true))
-        Spacer(Modifier.padding(horizontal = 9.dp).size(4.dp).background(Color(0xFFC4C4CC), CircleShape))
-        BasicText(x.whenTaken.format(whole), style = style(18f, MUTE))
-    }
+    BasicText(if (x.today) "Today" else x.whenTaken.format(date), style = quiet(12f, Color(0xFF5E5E67)))
 }
 
 @Composable

@@ -66,7 +66,7 @@ class ScreensTest {
     }
 
     @Test fun galleryBothViewsAndUpClose() {
-        val s = state(65_000, 100_000, 3_600_000, 5 * day, 5 * day + 60_000); var kept: Shot? = null
+        val s = state(65_000, 80_000, 3_600_000, 5 * day, 5 * day + 60_000); var kept: Shot? = null
         show(s, keep = { kept = it })
         rule.mainClock.autoAdvance = false; change { s.gallery = true }
         repeat(12) { pass(100); Thread.sleep(60) }; snap("timeline")
@@ -78,6 +78,16 @@ class ScreensTest {
         rule.onNodeWithContentDescription("Cards").performClick(); repeat(8) { pass(100); Thread.sleep(60) }; snap("cards")
         val card = rule.onAllNodes(hasContentDescription("Photo", substring = true)).onFirst(); assertTrue(card.fetchSemanticsNode().size.width > view.width * .85)
         card.performClick(); pass(120); snap("cards-lift"); repeat(8) { pass(100) }; rule.onNodeWithContentDescription("Save to your phone").assertExists(); snap("cards-up")
+    }
+
+    @Test fun developingLook() {
+        val m = 60_000L; val s = state(12_000, 45_000, 78_000, 106_000, 12 * m, 40 * m, 60 * m, day, day + m, day + 2 * m, day + 3 * m, 5 * day, 5 * day + m, 5 * day + 2 * m)
+        for (k in listOf(1, 5, 8, 12)) s.voices.add(s.shots[k].id); s.wave = { Wave(List(WAVES) { i -> abs(sin(i * .21f) * sin(i * .73f + 1)).coerceIn(.04f, 1f) }, 9) }
+        fun settle(n: Int = 10) { repeat(n) { change {}; pass(100); Thread.sleep(60) } }
+        show(s); rule.mainClock.autoAdvance = false; change { s.gallery = true }; settle(25); snap("dev-grid")
+        rule.onAllNodes(hasContentDescription("developing", substring = true))[1].performClick(); settle(); snap("dev-up"); rule.onNodeWithContentDescription("Close").performClick(); settle()
+        rule.onNodeWithContentDescription("Cards").performClick(); settle(14); snap("dev-cards")
+        rule.onRoot().performTouchInput { swipe(Offset(centerX, 1200f), Offset(centerX, 500f), 900) }; settle(14); snap("dev-cards2")
     }
 
     @Test fun `the timeline is a grid of four, grouped by day`() {

@@ -144,6 +144,6 @@ fun App(s: State, finder: Finder?, feel: Feel?, zoomTo: (Float) -> Unit, shoot: 
             GalleryScreen(s, keep, play, { s.gallery = false }, startCards)
         }
         // in the dark above the photo, or where the gallery has its month
-        Note(s, Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top = if (s.gallery) 18.dp else 46.dp))
+        Note(s, Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top = if (s.gallery) 26.dp else 50.dp))
     }
 }

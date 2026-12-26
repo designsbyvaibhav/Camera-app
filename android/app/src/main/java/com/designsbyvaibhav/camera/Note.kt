@@ -87,7 +87,7 @@ fun Note(s: State, modifier: Modifier) {
     if (words.isEmpty() || !on && a <= 0f) return
     BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
         val wide = constraints.maxWidth
-        val w = remember(s.said, wide, d) { with(d) { Written(words, face, (if (light) (if (glad) PEN else RED) else if (glad) PEN_LIT else RED_LIT).toArgb(), 28.sp.toPx(), wide, .35f.dp.toPx()) } }
+        val w = remember(s.said, wide, d) { with(d) { Written(words, face, (if (light) (if (glad) PEN else RED) else if (glad) PEN_LIT else RED_LIT).toArgb(), 16.sp.toPx(), wide, .35f.dp.toPx()) } }
         val ms = remember(w) { Animatable(if (s.still) w.takes else 0f) }
         LaunchedEffect(w) { ms.animateTo(w.takes, tween(((w.takes - ms.value).toInt()), easing = LinearEasing)); if (!s.stays) { delay(NOTE_SHOWS); s.hush() } }
         val page by remember(w) { derivedStateOf { w.page(ms.value).asImageBitmap() } }

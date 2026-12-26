@@ -41,6 +41,7 @@ import kotlin.math.sin
 // The soft white material everything is made of. Sizes and blurs are written as in styles.css.
 
 val NUM = FontFamily(Font(R.font.barlow_medium, FontWeight.Medium), Font(R.font.barlow_semibold, FontWeight.SemiBold))
+val QUIET = FontFamily(Font(R.font.instrument, FontWeight.Medium), Font(R.font.instrument_semibold, FontWeight.SemiBold))
 val TEXT = FontFamily(Font(R.font.inter))
 val HAND = FontFamily(Font(R.font.handwriting))
 
