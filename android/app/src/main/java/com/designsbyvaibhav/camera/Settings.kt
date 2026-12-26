@@ -64,6 +64,7 @@ const val FRAME_CORNER = .8f // cut straight
 
 const val WIDEST = 620f // the widest a Polaroid gets up close
 
+const val CARD = 460f // the widest a Polaroid gets in Cards
 const val ACROSS = 4; const val EDGE = 22f // Polaroids in a row of the timeline, and the space beside them
 val TILTS = floatArrayOf(-1.5f, 2.5f, .8f, -3f, 2f, -1f, 3f); val DROPS = floatArrayOf(0f, 2f, -2f, 1f, 3f, -1f, 2f)
 

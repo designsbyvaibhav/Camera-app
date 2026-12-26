@@ -29,6 +29,12 @@ class ScreensTest {
     private fun change(f: () -> Unit) { rule.runOnUiThread { f(); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications() } }
     private fun snap(name: String) { val b = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888); rule.runOnUiThread { view.draw(android.graphics.Canvas(b)) }; if (dir != null) File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
 
+    // The simulated phone sets up its picture reading on first use, and crashes when several photos do that at once.
+    @org.junit.Before fun readOnePicture() {
+        val f = File.createTempFile("one", ".png"); f.outputStream().use { Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }
+        assertNotNull(BitmapFactory.decodeFile(f.path)); f.delete()
+    }
+
     private fun state(vararg ages: Long): State {
         val s = State(Store(Files.createTempDirectory("s").toFile())); val now = System.currentTimeMillis(); clock = { now }
         val src = dir?.let { File(it, "in.png") }?.takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
@@ -70,6 +76,8 @@ class ScreensTest {
         rule.onNodeWithContentDescription("Close").performClick(); repeat(8) { pass(100) }
         rule.onNodeWithContentDescription("Save to your phone").assertDoesNotExist()
         rule.onNodeWithContentDescription("Cards").performClick(); repeat(8) { pass(100); Thread.sleep(60) }; snap("cards")
+        val card = rule.onAllNodes(hasContentDescription("Photo", substring = true)).onFirst(); assertTrue(card.fetchSemanticsNode().size.width > view.width * .85)
+        card.performClick(); pass(120); snap("cards-lift"); repeat(8) { pass(100) }; rule.onNodeWithContentDescription("Save to your phone").assertExists(); snap("cards-up")
     }
 
     @Test fun `the timeline is a grid of four, grouped by day`() {
@@ -83,6 +91,25 @@ class ScreensTest {
         all[1].performClick(); pass(60); snap("grid-lift0"); pass(60); snap("grid-lift"); repeat(9) { pass(100); Thread.sleep(60) }; snap("grid-up")
         rule.onNodeWithContentDescription("Close").performClick(); repeat(8) { pass(100) }
         rule.onRoot().performTouchInput { swipe(Offset(centerX, 1100f), Offset(centerX, 300f), 900) }; repeat(20) { pass(100); Thread.sleep(40) }; snap("grid-down")
+    }
+
+    @Test fun `in Cards a voice plays on the Polaroid itself, one at a time`() {
+        val s = state(40 * 60_000L, 3 * 3_600_000L, day, 5 * day, 6 * day); for (k in listOf(0, 1, 4)) s.voices.add(s.shots[k].id); val now = ArrayList<Shot>()
+        s.wave = { Wave(List(WAVES) { i -> abs(sin(i * .21f) * sin(i * .73f + 1)).coerceIn(.04f, 1f) }, 23) }
+        show(s, play = { x, _, at -> now.add(x); at(.4f); try { kotlinx.coroutines.awaitCancellation() } finally { now.remove(x) } })
+        fun settle(n: Int = 4) { repeat(n) { change {}; pass(100); Thread.sleep(40) } }
+        fun tap(x: Float, y: Float) { rule.onRoot().performTouchInput { val at = Offset(width * x, height * y); down(at); up() }; settle() }
+        rule.mainClock.autoAdvance = false; change { s.gallery = true }; pass(300); rule.onNodeWithContentDescription("Cards").performClick(); settle(20); snap("cards-voice")
+        // anywhere in the white under the time plays; it does not open the Polaroid
+        for ((x, y) in listOf(.07f to .615f, .1f to .682f, .5f to .64f, .92f to .66f)) { tap(x, y); assertEquals(listOf(s.shots[0]), now); if (x == .1f) snap("cards-playing"); tap(x, y); assertTrue(now.isEmpty()) }
+        rule.onNodeWithContentDescription("Save to your phone").assertDoesNotExist()
+        tap(.1f, .64f); rule.onRoot().performTouchInput { swipe(Offset(centerX, 1100f), Offset(centerX, 700f), 900) }; settle(8); snap("cards-second"); assertEquals(listOf(s.shots[0]), now)
+        rule.onNodeWithContentDescription("Play your voice").performClick(); settle(); assertEquals(listOf(s.shots[1]), now) // the first one stopped
+        rule.onAllNodes(hasContentDescription("Photo taken", substring = true))[1].performTouchInput { down(Offset(centerX, 200f)); up() }; settle(10); snap("cards-voice-up")
+        assertEquals(listOf(s.shots[1]), now); rule.onNodeWithContentDescription("Pause your voice").assertExists() // opening it plays on
+        rule.onNodeWithContentDescription("Close").performClick(); settle(10); assertTrue(now.isEmpty())
+        rule.onNodeWithContentDescription("Back to camera").assertExists(); rule.onAllNodesWithContentDescription("Play your voice").onLast().performClick(); settle(); assertEquals(1, now.size)
+        change { s.gallery = false }; settle(); assertTrue(now.isEmpty()) // nothing plays on over the camera
     }
 
     @Test fun developingCantBeSavedYet() {
