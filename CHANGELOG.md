@@ -5,6 +5,13 @@ Every version of the Android app, newest first. Add an entry with every new vers
 To go back to an older version, build its commit with a higher `versionCode` and install it as an update.
 Android doesn't install an older APK over a newer one, and uninstalling removes the photos in the app.
 
+## 1.12 (26 Dec 2026)
+
+- The words on a poster are what was said, as the phone heard it. They can't be typed or changed.
+- When the phone can't make out the words, the poster can be saved without them.
+
+Commit `aa928fa`
+
 ## 1.11 (26 Dec 2026)
 
 - A photo with a voice note can also be saved as an A4 poster to print, with what was said in handwriting.
