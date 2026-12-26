@@ -5,6 +5,13 @@ Every version of the Android app, newest first. Add an entry with every new vers
 To go back to an older version, build its commit with a higher `versionCode` and install it as an update.
 Android doesn't install an older APK over a newer one, and uninstalling removes the photos in the app.
 
+## 1.10 (26 Dec 2026)
+
+- Voice notes last up to 10 seconds. Longer ones recorded before stay as they are.
+- The time in the red shutter counts down from 0:10.
+
+Commit `b49e15a`
+
 ## 1.9 (26 Dec 2026)
 
 - Cards shows full-width Polaroids, without the date panel beside them.
