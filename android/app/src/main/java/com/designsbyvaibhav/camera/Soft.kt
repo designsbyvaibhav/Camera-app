@@ -15,18 +15,24 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -63,8 +69,8 @@ fun slanted(degrees: Float, size: Size, vararg stops: Pair<Float, Color>): Brush
     val half = (abs(size.width * dx) + abs(size.height * dy)) / 2; val c = Offset(size.width / 2, size.height / 2); val d = Offset(dx * half, dy * half)
     return Brush.linearGradient(*stops, start = c - d, end = c + d)
 }
-private fun DrawScope.dip(inset: Float, blur: Float, corner: Float, brush: Brush, alpha: Float = 1f, shades: DrawScope.(Rect, Float) -> Unit) {
-    val r = Rect(Offset.Zero, size).deflate(inset.dp.toPx()); val c = corner - inset.dp.toPx() * .5f
+private fun DrawScope.dip(inset: Float, blur: Float, corner: Float, brush: Brush, alpha: Float = 1f, at: Rect = Rect(Offset.Zero, size), shades: DrawScope.(Rect, Float) -> Unit) {
+    val r = at.deflate(inset.dp.toPx()); val c = corner - inset.dp.toPx() * .5f
     drawIntoCanvas { val p = blurred(Color.Black, blur.dp.toPx() * 2, brush, size); p.alpha = alpha; it.drawPath(path(r, c), p) }
     shades(r, c)
 }
@@ -77,31 +83,50 @@ private fun DrawScope.shallow(corner: Float) =
     }
 
 // the shutter: the body swells up around it, then dips in like a thumbprint in clay
-// red: 1 while recording. Drawn wider, it becomes a long button with round ends
-fun DrawScope.shutter(pressed: Float, red: Float = 0f) {
-    val c = size.height / 2
+fun DrawScope.shutter(pressed: Float) {
+    val c = size.width / 2
     shadow(5f, 7f, 11f, 0f, Color(0x7AA3A7B6), c); shadow(13f, 17f, 28f, 1f, Color(0xA69A9EAE), c); shadow(-9f, -11f, 22f, 3f, Color.White, c)
-    drawPath(path(Rect(Offset.Zero, size), c), CLAY)
+    drawCircle(CLAY)
     dip(3f, 1.6f, c, slanted(140f, size, .06f to Color(0xFFAEB2C0), .36f to Color(0xFFCDD0D9), .62f to Color(0xFFE9EAEF), .9f to Color(0xFFFDFDFF))) { r, k ->
         inner(-6f, -8f, 12f, Color.White, k, r); inner(5f, 7f, 12f, Color(0x668F94A5), k, r)
     }
     if (pressed > 0) dip(3f, 1.6f, c, slanted(140f, size, .04f to Color(0xFF9398A9), .4f to Color(0xFFB9BDC9), .7f to Color(0xFFD9DBE2), .94f to Color(0xFFF0F1F5)), pressed) { r, k ->
         inner(-4f, -5f, 9f, Color.White.copy(alpha = .69f * pressed), k, r); inner(8f, 11f, 18f, Color(0xFF7B8094).copy(alpha = .65f * pressed), k, r)
     }
-    if (red > 0) dip(3f, 1.6f, c, slanted(160f, size, 0f to Color(0xFFB92820), .5f to HOT, 1f to Color(0xFFE5483C)), red) { r, k ->
-        inner(4f, 6f, 12f, Color(0xFF7A120C).copy(alpha = .5f * red), k, r); inner(-3f, -4f, 8f, Color(0xFFFF9A8E).copy(alpha = .45f * red), k, r)
+}
+
+// The red recording button. All its shades run straight down, so it looks the same along its whole
+// length. It is painted once, at its widest, and any shorter one is made of its two ends: painting soft
+// shadows anew for every step of the animation is too slow to look smooth.
+class Red(val picture: ImageBitmap, val wide: Float, val tall: Float, val room: Float)
+fun Density.red(wide: Float, tall: Float): Red {
+    val room = ceil(52.dp.toPx()); val whole = Size(ceil(wide + 2 * room), ceil(tall + 2 * room)); val b = ImageBitmap(whole.width.toInt(), whole.height.toInt())
+    CanvasDrawScope().draw(this, LayoutDirection.Ltr, Canvas(b), whole) {
+        val at = Rect(Offset(room, room), Size(wide, tall)); val c = tall / 2
+        shadow(5f, 7f, 11f, 0f, Color(0x7AA3A7B6), c, at); shadow(13f, 17f, 28f, 1f, Color(0xA69A9EAE), c, at); shadow(-9f, -11f, 22f, 3f, Color.White, c, at)
+        drawPath(path(at, c), CLAY)
+        dip(3f, 1.6f, c, Brush.verticalGradient(listOf(Color(0xFFBC2A21), HOT, Color(0xFFE2453A)), at.top, at.bottom), at = at) { r, k ->
+            inner(0f, 6f, 12f, Color(0x807A120C), k, r); inner(0f, -4f, 8f, Color(0x73FF9A8E), k, r)
+        }
+    }
+    return Red(b, wide, tall, room)
+}
+fun DrawScope.red(r: Red, middle: Offset, wide: Float, tall: Float, alpha: Float) {
+    val k = tall / r.tall; val half = wide / k / 2; val y = -r.tall / 2 - r.room; val far = r.wide + 2 * r.room
+    withTransform({ translate(middle.x, middle.y); scale(k, k, Offset.Zero) }) {
+        clipRect(-far, -far, 0f, far) { drawImage(r.picture, Offset(-half - r.room, y), alpha) }
+        clipRect(0f, -far, far, far) { drawImage(r.picture, Offset(half - r.wide - r.room, y), alpha) }
     }
 }
-// White wave lines, one per level. They start in the middle and travel to both sides, so a thumb doesn't hide them
-fun DrawScope.waves(levels: List<Float>, from: Float, to: Float, alpha: Float) {
-    val w = 3.dp.toPx(); val step = 7.dp.toPx(); val mid = size.height / 2; val tall = size.height * .56f; val fade = 26.dp.toPx()
-    fun line(x: Float, back: Int) {
-        val h = w + (tall - w) * (levels.getOrNull(levels.size - 1 - back) ?: 0f)
-        val a = (min(x - from, to - x) / fade).coerceIn(0f, 1f) * alpha
+// White wave lines, one per level, travelling to the left. step: how far the newest one has come in, 0 to 1
+fun DrawScope.waves(levels: List<Float>, from: Float, to: Float, step: Float, alpha: Float) {
+    val w = 3.dp.toPx(); val gap = 7.dp.toPx(); val mid = size.height / 2; val tall = 56.dp.toPx().coerceAtMost(size.height * .5f); val fade = 26.dp.toPx()
+    var i = 0; var x = to + gap * (1 - step)
+    while (x > from) {
+        val h = w + (tall - w) * (levels.getOrNull(levels.size - 1 - i) ?: 0f); val a = (min(x - from, (to - x) * 2) / fade).coerceIn(0f, 1f) * alpha
         if (a > 0) drawLine(Color.White.copy(alpha = a), Offset(x, mid - (h - w) / 2), Offset(x, mid + (h - w) / 2 + .01f), w, StrokeCap.Round)
+        i++; x -= gap
     }
-    val m = (from + to) / 2; var i = 0
-    while (m + i * step < to) { line(m + i * step, i); if (i > 0) line(m - i * step, i); i++ }
 }
 // gallery and zoom on the camera
 fun DrawScope.key(corner: Float) {

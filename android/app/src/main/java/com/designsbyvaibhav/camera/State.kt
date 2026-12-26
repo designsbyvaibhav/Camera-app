@@ -13,6 +13,7 @@ class State(val store: Store) {
     val voices = mutableStateListOf<String>() // ids of photos with a voice
     var recording by mutableStateOf(false)
     var seconds by mutableIntStateOf(0) // how long it has been recording
+    var beats by mutableIntStateOf(0) // how many levels there have been
     val levels = mutableStateListOf<Float>() // how loud it was, 0 to 1, newest last
     var gallery by mutableStateOf(false)
     var film by mutableIntStateOf(0)
@@ -22,6 +23,7 @@ class State(val store: Store) {
     var said by mutableIntStateOf(0)
     var still by mutableStateOf(false) // the phone is set to skip animations
 
+    fun hear(level: Float) { levels.add(level); if (levels.size > 200) levels.removeAt(0); beats++ }
     fun say(what: String, stay: Boolean = false) { message = what; stays = stay; said++ }
     fun hush() { message = null }
 }

@@ -58,7 +58,7 @@ class MainActivity : ComponentActivity() {
         camera = Camera(this, finder) { p -> if (p != null) s.say(p, true) else if (s.stays) s.hush() }
         lab.execute { val all = s.store.all(); val said = voices.all(); runOnUiThread { s.voices.addAll(said.filter { it !in s.voices }); val have = s.shots.map { it.id }.toSet(); s.shots.addAll(all.filter { it.id !in have }) } }
         setContent { App(s, finder, feel, camera::zoomTo, ::shoot, ::keepOne, ::endVoice, ::playOne)
-            LaunchedEffect(s.recording) { while (s.recording) { delay(VOICE_BEAT); s.levels.add(recorder.level()); if (s.levels.size > 200) s.levels.removeAt(0) } }
+            LaunchedEffect(s.recording) { while (s.recording) { delay(VOICE_BEAT); s.hear(recorder.level()) } }
         }
     }
     override fun onStart() { super.onStart(); s.still = !ValueAnimator.areAnimatorsEnabled(); finder.still = s.still; wake() }

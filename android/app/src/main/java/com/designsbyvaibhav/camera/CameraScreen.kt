@@ -18,11 +18,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -31,6 +31,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.zIndex
@@ -52,19 +54,23 @@ fun CameraScreen(s: State, finder: Finder?, feel: Feel?, zoomTo: (Float) -> Unit
     var glass by remember { mutableStateOf(Rect.Zero) }; var gallery by remember { mutableStateOf(Rect.Zero) }
     val blink = remember { Animatable(0f) }; val fly = remember { Animatable(1f) }; val nudge = remember { Animatable(1f) }
 
+    fun away() {
+        if (!s.still) scope.launch { fly.snapTo(0f); fly.animateTo(1f, tween(560, 110, LinearEasing)) }
+        scope.launch { delay(400); nudge.animateTo(1f, keyframes { durationMillis = 450; .94f at 157 }) }
+    }
+    var owed by remember { mutableStateOf(false) }
+    LaunchedEffect(s.recording) { if (!s.recording && owed) { owed = false; delay(180); away() } }
     fun press(voice: Boolean = false): Boolean {
         if (!shoot(glass.size, voice)) return false
         scope.launch { blink.snapTo(1f); blink.animateTo(0f, keyframes { durationMillis = 260; 1f at 143 using LinearEasing }) }
-        if (!s.still) scope.launch { fly.snapTo(0f); fly.animateTo(1f, tween(560, 110, LinearEasing)) }
-        scope.launch { delay(400); nudge.animateTo(1f, keyframes { durationMillis = 450; .94f at 157 }) }
+        if (s.recording) owed = true else away() // with a voice, the print leaves when the voice is finished
         return true
     }
 
     val view = LocalView.current
     LaunchedEffect(s.recording) {
-        view.keepScreenOn = s.recording; s.seconds = 0
-        if (s.recording) s.levels.clear()
-        if (s.recording) { while (s.seconds < VOICE_MOST) { delay(1000); s.seconds++ }; endVoice() }
+        view.keepScreenOn = s.recording
+        if (s.recording) { s.seconds = 0; s.levels.clear(); while (s.seconds < VOICE_MOST) { delay(1000); s.seconds++ }; endVoice() }
     }
 
     /* films: the next one wipes in under the finger */
@@ -82,9 +88,10 @@ fun CameraScreen(s: State, finder: Finder?, feel: Feel?, zoomTo: (Float) -> Unit
     fun use(k: Int) { s.film = k; wipe(0f) }
 
     // the shutter stretches into a red button while it records, and the keys next to it make room
-    val stretch by animateFloatAsState(if (s.recording) 1f else 0f, if (s.still) snap() else tween(VOICE_OPEN, easing = CubicBezierEasing(.25f, 1.15f, .4f, 1f)))
+    val stretch = animateFloatAsState(if (s.recording) 1f else 0f, if (s.still) snap() else tween(if (s.recording) VOICE_OPEN else VOICE_CLOSE, easing = CubicBezierEasing(.45f, 0f, .2f, 1f)))
+    val opened = { stretch.value.coerceIn(0f, 1f) } // read only while drawing, so the screen isn't built anew for every step
     fun GraphicsLayerScope.aside(way: Int) {
-        val o = stretch.coerceIn(0f, 1f)
+        val o = opened()
         compositingStrategy = CompositingStrategy.ModulateAlpha // keeps the soft shadows whole
         translationX = way * 40.dp.toPx() * o; alpha = 1 - (o * 1.6f).coerceAtMost(1f)
     }
@@ -139,10 +146,6 @@ fun CameraScreen(s: State, finder: Finder?, feel: Feel?, zoomTo: (Float) -> Unit
                     val a by animateFloatAsState(if (shown) 1f else 0f, tween(if (shown) 120 else 450))
                     BasicText(name, Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp).graphicsLayer { alpha = if (s.recording) 0f else a }.clearAndSetSemantics {},
                         style = TextStyle(Color.White, 24.sp, FontWeight.SemiBold, fontFamily = NUM, shadow = Shadow(Color(0xBB000000), Offset(0f, 2f), 16f)))
-                    if (s.recording) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp).clearAndSetSemantics {}, verticalAlignment = Alignment.CenterVertically) {
-                        Spacer(Modifier.size(11.dp).drawBehind { drawCircle(HOT) }); Spacer(Modifier.width(9.dp))
-                        BasicText("%d:%02d".format(s.seconds / 60, s.seconds % 60), style = TextStyle(Color.White, 24.sp, FontWeight.SemiBold, fontFamily = NUM, fontFeatureSettings = "tnum", shadow = Shadow(Color(0xBB000000), Offset(0f, 2f), 16f)))
-                    }
                 }
             }
             Box(Modifier.fillMaxWidth().height(panel + bottom)) {
@@ -152,10 +155,10 @@ fun CameraScreen(s: State, finder: Finder?, feel: Feel?, zoomTo: (Float) -> Unit
                         Pressable("Open the gallery" + if (n > 0) ", $n photo${if (n == 1) "" else "s"}" else "", Modifier.size(key).onGloballyPositioned { gallery = it.boundsInRoot() }.graphicsLayer { scaleX = nudge.value; scaleY = nudge.value },
                             { key(corner.toPx()); pressed(it, corner.toPx()) }, open) { Icon(32.dp, Color(0xFF74747C), 1.5f, *Icons.gallery) }
                     }
-                    Shutter(s, Modifier.zIndex(1f).size(key), stretch, room, ::press, endVoice)
+                    Shutter(s, Modifier.zIndex(1f).size(key), opened, room, ::press, endVoice)
                     Box(Modifier.weight(1f).graphicsLayer { aside(1) }, Alignment.Center) { Zoom(key, corner, s, feel, ::label, zoomTo) }
                 }
-                Hint(stretch, Modifier.align(Alignment.TopCenter).height((panel - key) / 2 + 2.dp))
+                Hint(opened, Modifier.align(Alignment.TopCenter).height((panel - key) / 2 + 2.dp))
             }
         }
         Fly(fly.value, glass, gallery)
@@ -164,12 +167,12 @@ fun CameraScreen(s: State, finder: Finder?, feel: Feel?, zoomTo: (Float) -> Unit
 
 // What holding the shutter does. While it records, the words roll over to "Recording"
 @Composable
-private fun Hint(open: Float, modifier: Modifier) {
-    val o = open.coerceIn(0f, 1f); val size = with(LocalDensity.current) { HINT_SIZE.dp.toSp() } // there is only room for one size
+private fun Hint(open: () -> Float, modifier: Modifier) {
+    val size = with(LocalDensity.current) { HINT_SIZE.dp.toSp() } // there is only room for one size
     Box(modifier.fillMaxWidth().clearAndSetSemantics {}, Alignment.Center) {
-        @Composable fun words(t: String, colour: Color, weight: FontWeight, shown: Float, down: Dp) =
-            BasicText(t, Modifier.offset { IntOffset(0, down.roundToPx()) }, style = TextStyle(colour, size, weight, fontFamily = TEXT), color = { colour.copy(alpha = shown.coerceIn(0f, 1f)) })
-        words(HINT, MUTE, FontWeight.Medium, 1 - o * 2, (-10).dp * o); words("Recording", HOT, FontWeight.SemiBold, o * 2 - 1, 10.dp * (1 - o))
+        @Composable fun words(t: String, colour: Color, weight: FontWeight, shown: () -> Float, down: () -> Dp) =
+            BasicText(t, Modifier.offset { IntOffset(0, down().roundToPx()) }, style = TextStyle(colour, size, weight, fontFamily = TEXT), color = { colour.copy(alpha = shown().coerceIn(0f, 1f)) })
+        words(HINT, MUTE, FontWeight.Medium, { 1 - open() * 2 }, { (-10).dp * open() }); words("Recording", HOT, FontWeight.SemiBold, { open() * 2 - 1 }, { 10.dp * (1 - open()) })
     }
 }
 
@@ -183,16 +186,21 @@ fun Pressable(what: String, modifier: Modifier, draw: androidx.compose.ui.graphi
 
 // A tap takes a photo. Held down, it takes the photo and then records until it is let go.
 @Composable
-private fun Shutter(s: State, modifier: Modifier, open: Float, room: Dp, press: (Boolean) -> Boolean, endVoice: () -> Unit) {
+private fun Shutter(s: State, modifier: Modifier, open: () -> Float, room: Dp, press: (Boolean) -> Boolean, endVoice: () -> Unit) {
     var down by remember { mutableStateOf(false) }; val p by animateFloatAsState(if (down) 1f else 0f, tween(if (down) 50 else 200))
     val take by rememberUpdatedState(press); val end by rememberUpdatedState(endVoice)
-    Box(modifier.drawBehind {
-        val out = (room.toPx() - 12.dp.toPx() - size.width).coerceAtLeast(0f) / 2 * open; val low = size.height * .1f * open.coerceIn(0f, 1f)
-        inset(-out, low, -out, low) {
-            shutter(p, open.coerceIn(0f, 1f))
-            waves(s.levels, 22.dp.toPx(), size.width - 22.dp.toPx(), ((open - .45f) / .55f).coerceIn(0f, 1f))
+    // how far the newest wave line has come in, so that the waves glide instead of jump
+    var step by remember { mutableFloatStateOf(1f) }
+    LaunchedEffect(s.recording) {
+        var beat = s.beats; var from = 0L; var long = VOICE_BEAT * 1e6f
+        while (s.recording && !s.still) withFrameNanos { t ->
+            if (s.beats != beat) { if (from > 0) long = (t - from).toFloat().coerceIn(4e7f, 12e7f); beat = s.beats; from = t }
+            step = ((t - from) / long).coerceIn(0f, 1f)
         }
+        step = 1f
     }
+    val ink = rememberTextMeasurer(); val size = with(LocalDensity.current) { 24.dp.toSp() }
+    Box(modifier
         .semantics { contentDescription = "Take a photo. Hold to add your voice"; role = Role.Button; onClick { take(false) } }
         .pointerInput(Unit) { awaitEachGesture {
             awaitFirstDown(); down = true; var voice = false
@@ -202,7 +210,26 @@ private fun Shutter(s: State, modifier: Modifier, open: Float, room: Dp, press: 
                 if (tap) take(false)
                 else if (over == null) { voice = take(true); do { val e = awaitPointerEvent() } while (e.changes.any { it.pressed }) }
             } finally { down = false; if (voice) end() }
-        } })
+        } }) {
+        Spacer(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.ModulateAlpha; alpha = if (open() < .1f) 1f else 0f }.drawBehind { shutter(p) })
+        // the red button grows out of the shutter
+        Spacer(Modifier.fillMaxSize().drawWithCache {
+            val h = this.size.height; val low = h * .8f; val wide = room.toPx() - 12.dp.toPx(); val red = red(wide, low)
+            onDrawBehind {
+                val o = open()
+                if (o > 0) {
+                    // first it turns red, then it grows to both sides, then the waves and the time come up
+                    val g = ((o - .1f) / .9f).coerceAtLeast(0f); val w = h + (wide - h) * g; val left = center.x - w / 2; val right = center.x + w / 2; val a = ((o - .68f) / .3f).coerceIn(0f, 1f)
+                    red(red, Offset(center.x.roundToInt().toFloat(), center.y), w, h + (low - h) * g, (o * 10).coerceAtMost(1f))
+                    if (a > 0) {
+                        val t = ink.measure("%d:%02d".format(s.seconds / 60, s.seconds % 60), TextStyle(Color.White, size, FontWeight.SemiBold, fontFamily = NUM, fontFeatureSettings = "tnum"))
+                        val x = right - 28.dp.toPx() - t.size.width; drawText(t, Color.White, Offset(x, center.y - t.size.height / 2f), a)
+                        waves(s.levels, left + 20.dp.toPx(), x - 14.dp.toPx(), step, a)
+                    }
+                }
+            }
+        })
+    }
 }
 
 @Composable

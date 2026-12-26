@@ -39,7 +39,8 @@ const val VOICE_AFTER = 150L // recording starts this long after the click
 const val VOICE_LEAST = 700L // anything shorter was a slow tap, not a voice
 const val VOICE_MOST = 60 // in seconds
 const val VOICE_BEAT = 60L // a new wave line every so many ms
-const val VOICE_OPEN = 320 // the shutter stretching into the red recording button
+const val VOICE_OPEN = 750 // the shutter turning red, growing to both sides, and then showing the waves
+const val VOICE_CLOSE = 500 // and back
 
 val ZOOMS = floatArrayOf(1f, 1.25f, 1.5f, 2f, 2.5f, 3f)
 const val ZOOM_GLIDE = 200
