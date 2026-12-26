@@ -112,7 +112,7 @@ class ScreensTest {
         change { s.gallery = false }; settle(); assertTrue(now.isEmpty()) // nothing plays on over the camera
     }
 
-    @Test fun `a photo with a voice can be saved as a poster, with words that can be put right`() {
+    @Test fun `a photo with a voice can be saved as a poster, with what was said`() {
         val s = state(9 * 60_000L, 3 * 3_600_000L); s.voices.add(s.shots[0].id); val kept = ArrayList<Shot>(); val posters = ArrayList<String>(); val written = ArrayList<String>()
         s.wave = { Wave(List(WAVES) { i -> abs(sin(i * .21f) * sin(i * .73f + 1)).coerceIn(.04f, 1f) }, 9) }
         val ear = kotlinx.coroutines.CompletableDeferred<Heard>(); s.hear = { ear.await() }; s.keepPoster = { _, w -> posters.add(w) }; s.write = { _, w -> written.add(w) }
@@ -122,19 +122,19 @@ class ScreensTest {
         rule.onNode(hasContentDescription("with your voice", substring = true)).performClick(); settle(10)
         tap("Save to your phone"); settle(); snap("choice"); assertTrue(kept.isEmpty()); tap("Save the Polaroid"); assertEquals(1, kept.size); rule.onNodeWithContentDescription("Make an A4 poster").assertDoesNotExist()
         tap("Save to your phone"); tap("Make an A4 poster"); snap("poster-wait"); tap("Save the poster"); assertTrue(posters.isEmpty()) // nothing to save yet
-        s.hush(); ear.complete(Heard("The lighthouse was closed, but we climbed the fence and had the whole sea to our selves.")); settle(12); snap("poster-ready")
-        rule.onNodeWithContentDescription("What you said").performTextReplacement("The lighthouse was closed, but we climbed the fence and had the whole sea to ourselves."); settle(); snap("poster-edited")
-        tap("Save the poster"); assertEquals(listOf("The lighthouse was closed, but we climbed the fence and had the whole sea to ourselves."), posters)
+        val said = "The lighthouse was closed, but we climbed the fence and had the whole sea to ourselves."
+        s.hush(); ear.complete(Heard(said)); settle(12); snap("poster-ready"); rule.onNode(hasSetTextAction()).assertDoesNotExist()
+        rule.onNodeWithContentDescription("Your poster: $said").assertExists(); tap("Save the poster"); assertEquals(listOf(said), posters)
         rule.onAllNodesWithContentDescription("Close").onLast().performClick(); settle(); assertEquals(posters, written); rule.onNodeWithContentDescription("Save the poster").assertDoesNotExist(); assertEquals(1, kept.size)
         tap("Close"); rule.onAllNodes(hasContentDescription("Photo taken", substring = true)).onLast().performClick(); settle(10)
         tap("Save to your phone"); assertEquals(2, kept.size); rule.onNodeWithContentDescription("Make an A4 poster").assertDoesNotExist() // no voice, no poster
     }
 
-    @Test fun `when the phone can't write it down, it can be typed`() {
-        val s = state(9 * 60_000L); s.voices.add(s.shots[0].id); s.hear = { Heard(null) }; show(s); fun settle() { repeat(9) { change {}; pass(100); Thread.sleep(50) } }
+    @Test fun `when the phone can't write it down, the poster has no words`() {
+        val s = state(9 * 60_000L); s.voices.add(s.shots[0].id); s.hear = { Heard(null) }; val posters = ArrayList<String>(); s.keepPoster = { _, w -> posters.add(w) }; show(s); fun settle() { repeat(9) { change {}; pass(100); Thread.sleep(50) } }
         rule.mainClock.autoAdvance = false; change { s.gallery = true }; settle()
         for (k in listOf("with your voice", "Save to your phone", "Make an A4 poster")) { rule.onNode(hasContentDescription(k, substring = true)).performClick(); settle() }
-        rule.onNodeWithText("Type what you said", substring = true).assertExists(); snap("poster-typed"); rule.onNodeWithContentDescription("Save the poster").performClick(); settle(); assertTrue(s.message!!.startsWith("Write your words"))
+        rule.onNodeWithText("Couldn’t make out the words.").assertExists(); snap("poster-none"); rule.onNodeWithContentDescription("Save the poster").performClick(); settle(); assertEquals(listOf(""), posters)
     }
 
     @Test fun `messages are written by hand, and leave by themselves`() {

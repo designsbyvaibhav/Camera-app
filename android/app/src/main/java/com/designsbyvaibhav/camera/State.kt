@@ -13,7 +13,7 @@ class State(val store: Store) {
     val voices = mutableStateListOf<String>() // ids of photos with a voice
     var wave: suspend (String) -> Wave? = { null } // what the voice with a photo looks like
     var hear: suspend (String) -> Heard = { Heard(null) } // what the voice with a photo says
-    var write: (String, String) -> Unit = { _, _ -> } // remembers those words, once corrected
+    var write: (String, String) -> Unit = { _, _ -> } // remembers those words, so they are written down only once
     var keepPoster: suspend (Shot, String) -> Unit = { _, _ -> } // saves a poster with them to the phone
     var recording by mutableStateOf(false)
     var seconds by mutableIntStateOf(0) // how long it has been recording

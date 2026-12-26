@@ -13,11 +13,9 @@ import android.text.TextPaint
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.*
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,11 +23,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
@@ -105,39 +100,31 @@ fun Sheet(b: ImageBitmap?, modifier: Modifier) = Spacer(modifier.drawBehind {
     if (b == null) drawRect(Color(SHEET_PAPER)) else drawImage(b, dstSize = IntSize(ceil(size.width).toInt(), ceil(size.height).toInt()), filterQuality = FilterQuality.High)
 })
 
-// Where a poster is made: the phone writes down what was said, and it can be put right before saving.
+// Where a poster is made: the phone writes down what was said, and it goes on the poster as it is.
 @Composable
 fun PosterScreen(s: State, x: Shot, playKey: @Composable (Modifier) -> Unit, close: () -> Unit) {
     var words by remember { mutableStateOf("") }; var note by remember { mutableStateOf("Writing down what you said…") }; var busy by remember { mutableStateOf(true) }; var saving by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope(); val focus = LocalFocusManager.current
+    val scope = rememberCoroutineScope()
     var shown by remember { mutableStateOf(false) }; val a by animateFloatAsState(if (shown) 1f else 0f, tween(if (s.still) 0 else 260)); LaunchedEffect(Unit) { shown = true }
     LaunchedEffect(x.id) {
         val h = s.hear(x.id); busy = false
-        if (words.isEmpty()) h.words?.let { words = it.take(WORDS_MOST) } // unless someone was already typing
-        note = if (h.words != null) "Tap the words to change them" else if (h.coming) "Your phone is still learning English. Type it for now." else "Couldn’t write it down. Type what you said."
+        h.words?.let { words = it.take(WORDS_MOST); s.write(x.id, words) }
+        note = if (h.words != null) "" else if (h.coming) "Your phone is still learning English. Try again later." else "Couldn’t make out the words."
     }
-    fun leave() { focus.clearFocus(); if (words.isNotBlank()) s.write(x.id, words.trim()); close() }
-    BackHandler(onBack = ::leave)
-    Column(Modifier.fillMaxSize().graphicsLayer { alpha = a }.drawBehind { body() }.clickable(null, null) { focus.clearFocus() }.safeDrawingPadding().padding(start = 20.dp, end = 20.dp, top = 64.dp, bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    BackHandler(onBack = close)
+    Column(Modifier.fillMaxSize().graphicsLayer { alpha = a }.drawBehind { body() }.clickable(null, null) {}.safeDrawingPadding().padding(start = 20.dp, end = 20.dp, top = 64.dp, bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
-            Sheet(posterOf(s, x, words, 1000), Modifier.aspectRatio(210 / 297f).semantics { contentDescription = "Your poster" })
+            Sheet(posterOf(s, x, words, 1000), Modifier.aspectRatio(210 / 297f).semantics { contentDescription = if (words.isEmpty()) "Your poster" else "Your poster: $words" })
         }
-        val small = TextStyle(MUTE, 14.sp, fontFamily = TEXT, textAlign = TextAlign.Center, lineHeight = 19.sp)
-        BasicText(note, Modifier.padding(top = 18.dp, bottom = 10.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = small)
-        BasicTextField(words, { words = it.replace('\n', ' ').take(WORDS_MOST) }, Modifier.fillMaxWidth().semantics { contentDescription = "What you said" }, textStyle = TextStyle(INK, 17.sp, fontFamily = TEXT, lineHeight = 24.sp), maxLines = 4,
-            keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), keyboardActions = KeyboardActions { focus.clearFocus() }, cursorBrush = SolidColor(PEN)) { field ->
-            Box(Modifier.background(Color.White, RoundedCornerShape(16.dp)).padding(16.dp, 14.dp).heightIn(min = 24.dp)) {
-                if (words.isEmpty()) BasicText(if (busy) "Listening…" else "What did you say?", style = TextStyle(Color(0xFFA0A0AA), 17.sp, fontFamily = TEXT, lineHeight = 24.sp)); field()
-            }
-        }
-        Box(Modifier.padding(top = 20.dp).fillMaxWidth()) {
+        // its room stays when it is empty, so that the poster doesn't move
+        BasicText(note, Modifier.padding(vertical = 18.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = TextStyle(MUTE, 14.sp, fontFamily = TEXT, textAlign = TextAlign.Center, lineHeight = 19.sp))
+        Box(Modifier.fillMaxWidth()) {
             playKey(Modifier.align(Alignment.CenterStart))
-            Round("Close", Modifier.align(Alignment.Center), ::leave) { Icon(24.dp, Color(0xFF6C6C74), 1.7f, *Icons.close) }
+            Round("Close", Modifier.align(Alignment.Center), close) { Icon(24.dp, Color(0xFF6C6C74), 1.7f, *Icons.close) }
             Round("Save the poster", Modifier.align(Alignment.CenterEnd), {
-                focus.clearFocus()
-                if (words.isBlank()) s.say(if (busy) "Still listening…" else "Write your words first.")
-                else if (!saving) { saving = true; scope.launch { s.keepPoster(x, words.trim()); saving = false } }
-            }) { Icon(24.dp, Color(0xFF6C6C74).copy(alpha = if (words.isBlank() || saving) .35f else 1f), 1.7f, *Icons.save) }
+                if (busy) s.say("Still listening…")
+                else if (!saving) { saving = true; scope.launch { s.keepPoster(x, words); saving = false } }
+            }) { Icon(24.dp, Color(0xFF6C6C74).copy(alpha = if (busy || saving) .35f else 1f), 1.7f, *Icons.save) }
         }
     }
 }

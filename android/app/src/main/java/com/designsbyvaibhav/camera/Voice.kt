@@ -25,7 +25,7 @@ import kotlin.math.sqrt
 class Voices(root: File) {
     private val dir = File(root, "voices").apply { mkdirs() }
     fun file(id: String) = File(dir, "$id.m4a")
-    fun words(id: String) = File(dir, "$id.txt").takeIf { it.exists() }?.readText()?.ifBlank { null } // what was said, as it was last corrected
+    fun words(id: String) = File(dir, "$id.txt").takeIf { it.exists() }?.readText()?.ifBlank { null } // what was said, once the phone has written it down
     fun write(id: String, words: String) { val new = File(dir, "$id.words"); new.writeText(words); check(new.renameTo(File(dir, "$id.txt"))) }
     fun part(id: String) = File(dir, "$id.part") // still being recorded
     fun all(): List<String> = (dir.list() ?: emptyArray()).filter { it.endsWith(".m4a") }.map { it.removeSuffix(".m4a") }

@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
         s.wave = { id -> waves[id] ?: withContext(Dispatchers.IO) { waveOf(voices.file(id)) }?.also { waves[id] = it } }
         s.hear = { id -> withContext(Dispatchers.IO) { voices.words(id) }?.let { Heard(it) } ?: hear(this, voices.file(id)) }
         s.write = { id, words -> lab.execute { try { voices.write(id, words) } catch (e: Exception) { Log.e("Voice", "words not saved", e) } } }
-        s.keepPoster = { x, words -> s.write(x.id, words); try { withContext(Dispatchers.IO) { keepPoster(applicationContext, x, x.date, x.time, words) }; s.say("Your poster is saved.", glad = true) } catch (e: CancellationException) { throw e } catch (e: Throwable) { Log.e("Poster", "not saved", e); s.say("Couldn’t save. Try again.") } }
+        s.keepPoster = { x, words -> try { withContext(Dispatchers.IO) { keepPoster(applicationContext, x, x.date, x.time, words) }; s.say("Your poster is saved.", glad = true) } catch (e: CancellationException) { throw e } catch (e: Throwable) { Log.e("Poster", "not saved", e); s.say("Couldn’t save. Try again.") } }
         finder = Finder { runOnUiThread { s.live = true } }
         camera = Camera(this, finder) { p -> if (p != null) s.say(p, true) else if (s.stays) s.hush() }
         lab.execute { val all = s.store.all(); val said = voices.all(); runOnUiThread { s.voices.addAll(said.filter { it !in s.voices }); val have = s.shots.map { it.id }.toSet(); s.shots.addAll(all.filter { it.id !in have }) } }
