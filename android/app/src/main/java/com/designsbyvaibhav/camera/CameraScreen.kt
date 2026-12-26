@@ -117,7 +117,7 @@ fun CameraScreen(s: State, finder: Finder?, feel: Feel?, zoomTo: (Float) -> Unit
                     }
                     .pointerInput(finder) {
                         awaitEachGesture {
-                            val down = awaitFirstDown(); if (!s.live || drag.isRunning) return@awaitEachGesture
+                            val down = awaitFirstDown(); if (!s.live || s.recording || drag.isRunning) return@awaitEachGesture
                             var d = 0f
                             val start = awaitHorizontalTouchSlopOrCancellation(down.id) { c, over -> c.consume(); d = over } ?: return@awaitEachGesture
                             val x0 = start.position.x - d
@@ -153,7 +153,7 @@ fun CameraScreen(s: State, finder: Finder?, feel: Feel?, zoomTo: (Float) -> Unit
                     Box(Modifier.weight(1f).graphicsLayer { aside(-1) }, Alignment.Center) {
                         val n = s.shots.size
                         Pressable("Open the gallery" + if (n > 0) ", $n photo${if (n == 1) "" else "s"}" else "", Modifier.size(key).onGloballyPositioned { gallery = it.boundsInRoot() }.graphicsLayer { scaleX = nudge.value; scaleY = nudge.value },
-                            { key(corner.toPx()); pressed(it, corner.toPx()) }, open) { Icon(32.dp, Color(0xFF74747C), 1.5f, *Icons.gallery) }
+                            { key(corner.toPx()); pressed(it, corner.toPx()) }, { if (!s.recording) open() }) { Icon(32.dp, Color(0xFF74747C), 1.5f, *Icons.gallery) }
                     }
                     Shutter(s, Modifier.zIndex(1f).size(key), opened, room, ::press, endVoice)
                     Box(Modifier.weight(1f).graphicsLayer { aside(1) }, Alignment.Center) { Zoom(key, corner, s, feel, ::label, zoomTo) }
@@ -236,7 +236,7 @@ private fun Shutter(s: State, modifier: Modifier, open: () -> Float, room: Dp, p
 private fun Zoom(key: Dp, corner: Dp, s: State, feel: Feel?, label: (String) -> Unit, zoomTo: (Float) -> Unit) {
     var level by remember { mutableIntStateOf(0) }; val glide = remember { Animatable(1f) }; val scope = rememberCoroutineScope()
     fun by(d: Int) {
-        if (!s.live) return
+        if (!s.live || s.recording) return
         val to = (level + d).coerceIn(ZOOMS.indices); if (to != level) feel?.buzz(6)
         level = to; label(ZOOMS[to].toString().removeSuffix(".0") + "×")
         scope.launch { glide.animateTo(ZOOMS[to], tween(ZOOM_GLIDE)) { zoomTo(value) } }

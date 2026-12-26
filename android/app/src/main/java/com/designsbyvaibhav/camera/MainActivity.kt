@@ -72,12 +72,14 @@ class MainActivity : ComponentActivity() {
         else if (!asking && !s.stays) { asking = true; ask.launch(Manifest.permission.CAMERA) }
     }
 
+    // while a voice is recorded, the viewfinder stands still at the moment of the photo
+    private fun recording(on: Boolean) { finder.held = on; s.recording = on }
     private fun listen(shot: Shot) {
         if (!allowed(Manifest.permission.RECORD_AUDIO)) return askVoice.launch(Manifest.permission.RECORD_AUDIO)
-        s.recording = true
-        recorder.start(shot.id) { ok -> if (!ok) runOnUiThread { s.recording = false; s.say("Your voice couldn’t be recorded, but the photo is taken.") } }
+        recording(true)
+        recorder.start(shot.id) { ok -> if (!ok) runOnUiThread { recording(false); s.say("Your voice couldn’t be recorded, but the photo is taken.") } }
     }
-    private fun endVoice() { s.recording = false; recorder.stop { id, kept -> runOnUiThread { if (kept) { s.voices.add(id); feel.buzz(8) } } } }
+    private fun endVoice() { recording(false); recorder.stop { id, kept -> runOnUiThread { if (kept) { s.voices.add(id); feel.buzz(8) } } } }
     private suspend fun playOne(x: Shot, at: (Float) -> Unit) = try {
         playing = currentCoroutineContext().job; play(applicationContext, voices.file(x.id), at)
     } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.e("Voice", "can't play", e); s.say("That voice can’t be played right now. Please try again.") }

@@ -28,6 +28,7 @@ class Finder(private val onFirstFrame: () -> Unit) : TextureView.SurfaceTextureL
     @Volatile var zoom = 1f // only what the camera can't do itself
     @Volatile var paused = false
     @Volatile var still = false
+    @Volatile var held = false // keeps showing the picture it shows now; the camera itself goes on
 
     private val thread = HandlerThread("finder").apply { start() }
     private val gl = Handler(thread.looper)
@@ -108,7 +109,7 @@ class Finder(private val onFirstFrame: () -> Unit) : TextureView.SurfaceTextureL
 
     private fun draw() {
         val out = window ?: return
-        if (!ready || paused || W == 0) return
+        if (!ready || paused || held || W == 0) return
         val s = square(W.toFloat(), H.toFloat())
         fun size(across: Int) = max(1, (W * across / s.w).roundToInt()) to max(1, (H * across / s.w).roundToInt())
         val (sw, sh) = size(SCENE)
