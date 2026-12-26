@@ -132,9 +132,9 @@ private fun PlayKey(playing: Playing, modifier: Modifier, press: () -> Unit) = P
     if (playing.at > 0) { val i = 5.dp.toPx(); drawArc(PEN, -90f, 360 * playing.at, false, Offset(i, i), Size(size.width - 2 * i, size.height - 2 * i), style = Stroke(2.5f.dp.toPx(), cap = StrokeCap.Round)) }
 }, press) { Icon(24.dp, Color(0xFF6C6C74), 1.7f, *(if (playing.on) Icons.pause else Icons.play)) }
 
-// What to save of a photo with a voice. Without one there is nothing to choose: a poster needs words.
+// What to save of a photo with words. Without them there is nothing to choose.
 @Composable
-private fun Choice(s: State, x: Shot, modifier: Modifier, polaroid: () -> Unit, poster: () -> Unit) {
+private fun Choice(s: State, x: Shot, words: String, modifier: Modifier, polaroid: () -> Unit, poster: () -> Unit) {
     var shown by remember { mutableStateOf(false) }; val a by animateFloatAsState(if (shown) 1f else 0f, tween(if (s.still) 0 else 180)); LaunchedEffect(Unit) { shown = true }
     Row(modifier.graphicsLayer { alpha = a; scaleX = .92f + .08f * a; scaleY = scaleX; transformOrigin = TransformOrigin(.88f, 1f); compositingStrategy = CompositingStrategy.ModulateAlpha }.drawBehind {
         val c = 26.dp.toPx(); shadow(0f, 18f, 40f, -8f, Color(0x6B3C405A), c); shadow(0f, 2f, 6f, 0f, Color(0x293C405A), c)
@@ -145,7 +145,7 @@ private fun Choice(s: State, x: Shot, modifier: Modifier, polaroid: () -> Unit, 
             BasicText(what, Modifier.padding(top = 12.dp), style = style(17f, INK))
         }
         one("Polaroid", "Save the Polaroid", polaroid) { Print(s, x, 92f) }
-        one("A4 poster", "Make an A4 poster", poster) { Sheet(posterOf(s, x, "Your voice, in your own words.", 300), Modifier.size(92.dp, 130.dp)) }
+        one("A4 poster", "Make an A4 poster", poster) { Sheet(posterOf(s, x, words, 300), Modifier.size(92.dp, 130.dp)) }
     }
 }
 
@@ -305,6 +305,8 @@ fun GalleryScreen(s: State, keep: suspend (Shot) -> Unit, play: suspend (Shot, F
             }
             var now by remember { mutableLongStateOf(clock()) }
             LaunchedEffect(x) { while (developed(x, now) < 1f) { delay(500); now = clock() } }
+            // A poster is only offered once there are words for it. Without them nobody hears about it, and save saves the Polaroid.
+            LaunchedEffect(x.id, spoken) { if (spoken) s.listen(x.id) }; val words = s.words[x.id]
             val ready = developed(x, now) >= 1f && x.id !in s.waiting
             var saving by remember { mutableStateOf(false) }; var choosing by remember { mutableStateOf(false) }; var making by remember { mutableStateOf(false) }
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 24.dp + bottom).graphicsLayer { compositingStrategy = CompositingStrategy.ModulateAlpha; alpha = lift.value.coerceIn(0f, 1f) }) {
@@ -312,16 +314,16 @@ fun GalleryScreen(s: State, keep: suspend (Shot) -> Unit, play: suspend (Shot, F
                 Round("Close", Modifier.align(Alignment.Center), ::lower) { Icon(24.dp, Color(0xFF6C6C74), 1.7f, *Icons.close) }
                 Round("Save to your phone", Modifier.align(Alignment.CenterEnd), {
                     if (!ready) s.say("Still developing…")
-                    else if (spoken) choosing = !choosing
+                    else if (words != null) choosing = !choosing
                     else if (!saving) { saving = true; scope.launch { keep(x); saving = false } }
                 }) { Icon(24.dp, Color(0xFF6C6C74).copy(alpha = if (ready) 1f else .35f), 1.7f, *Icons.save) }
             }
             BackHandler(choosing) { choosing = false }
-            if (choosing) {
+            if (choosing && words != null) {
                 Box(Modifier.fillMaxSize().clickable(null, null) { choosing = false }.clearAndSetSemantics {})
-                Choice(s, x, Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 100.dp + bottom), { choosing = false; if (!saving) { saving = true; scope.launch { keep(x); saving = false } } }) { choosing = false; playing.pause(); making = true }
+                Choice(s, x, words, Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 100.dp + bottom), { choosing = false; if (!saving) { saving = true; scope.launch { keep(x); saving = false } } }) { choosing = false; playing.pause(); making = true }
             }
-            if (making) PosterScreen(s, x, { PlayKey(playing, it, press) }) { playing.pause(); making = false }
+            if (making && words != null) PosterScreen(s, x, words, { PlayKey(playing, it, press) }) { playing.pause(); making = false }
         }
     }
 }

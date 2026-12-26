@@ -3,8 +3,11 @@ package com.designsbyvaibhav.camera
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 // What the screens show and what they can ask for. MainActivity fills it in.
 class State(val store: Store) {
@@ -12,7 +15,10 @@ class State(val store: Store) {
     val waiting = mutableStateListOf<String>() // ids of photos that are not in storage yet
     val voices = mutableStateListOf<String>() // ids of photos with a voice
     var wave: suspend (String) -> Wave? = { null } // what the voice with a photo looks like
-    var hear: suspend (String) -> Heard = { Heard(null) } // what the voice with a photo says
+    val words = mutableStateMapOf<String, String>() // what the voices say, as far as the phone could write it down
+    var hear: suspend (String) -> String? = { null } // writes down what the voice with a photo says
+    private val ear = Mutex() // one voice at a time
+    suspend fun listen(id: String) = ear.withLock { if (id !in words) hear(id)?.let { words[id] = it.take(WORDS_MOST); write(id, it) } }
     var write: (String, String) -> Unit = { _, _ -> } // remembers those words, so they are written down only once
     var keepPoster: suspend (Shot, String) -> Unit = { _, _ -> } // saves a poster with them to the phone
     var recording by mutableStateOf(false)

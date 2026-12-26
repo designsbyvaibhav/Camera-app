@@ -32,6 +32,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.*
 import java.util.TimeZone
 import java.util.concurrent.Executors
@@ -57,7 +58,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(SystemBarStyle.light(0, 0), SystemBarStyle.light(0, 0))
         s = State(Store(filesDir)); feel = Feel(this); voices = Voices(filesDir); recorder = Recorder(applicationContext, voices)
         s.wave = { id -> waves[id] ?: withContext(Dispatchers.IO) { waveOf(voices.file(id)) }?.also { waves[id] = it } }
-        s.hear = { id -> withContext(Dispatchers.IO) { voices.words(id) }?.let { Heard(it) } ?: hear(this, voices.file(id)) }
+        s.hear = { id -> withContext(Dispatchers.IO) { voices.words(id) }?: hear(this, voices.file(id)) }
         s.write = { id, words -> lab.execute { try { voices.write(id, words) } catch (e: Exception) { Log.e("Voice", "words not saved", e) } } }
         s.keepPoster = { x, words -> try { withContext(Dispatchers.IO) { keepPoster(applicationContext, x, x.date, x.time, words) }; s.say("Your poster is saved.", glad = true) } catch (e: CancellationException) { throw e } catch (e: Throwable) { Log.e("Poster", "not saved", e); s.say("Couldn’t save. Try again.") } }
         finder = Finder { runOnUiThread { s.live = true } }
@@ -91,7 +92,7 @@ class MainActivity : ComponentActivity() {
         recording(true)
         recorder.start(shot.id) { ok -> if (!ok) runOnUiThread { recording(false); s.say("Photo saved,\nbut not your voice.") } }
     }
-    private fun endVoice() { recording(false); recorder.stop { id, kept -> runOnUiThread { if (kept) { s.voices.add(id); feel.buzz(8) } } } }
+    private fun endVoice() { recording(false); recorder.stop { id, kept -> runOnUiThread { if (kept) { s.voices.add(id); feel.buzz(8); lifecycleScope.launch { s.listen(id) } } } } }
     private suspend fun playOne(x: Shot, from: Float, at: (Float) -> Unit) = try {
         playing = currentCoroutineContext().job; play(applicationContext, voices.file(x.id), from, at)
     } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.e("Voice", "can't play", e); s.say("Can’t play it. Try again.") }

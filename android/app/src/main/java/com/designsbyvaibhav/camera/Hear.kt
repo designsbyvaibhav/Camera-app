@@ -17,18 +17,17 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.min
 
-// What a voice says, written down by the phone itself: the recording is never sent anywhere.
-// words: null when the phone couldn't do it. coming: it is still getting its English ready, later it can.
-class Heard(val words: String?, val coming: Boolean = false)
+// What a voice says, written down by the phone itself: the recording is never sent anywhere. Null when the phone can't do it;
+// if that is because it has no English yet, it gets it, and a later try works.
 private const val RATE = 16_000
 
-suspend fun hear(c: Context, voice: File): Heard {
-    if (Build.VERSION.SDK_INT < 33 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(c)) return Heard(null)
+suspend fun hear(c: Context, voice: File): String? {
+    if (Build.VERSION.SDK_INT < 33 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(c)) return null
     val sound = File.createTempFile("voice", ".pcm", c.cacheDir)
     try {
         withContext(Dispatchers.IO) { sound.writeBytes(speech(voice)) }
         return withContext(Dispatchers.Main) { listen(c, sound) }
-    } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.e("Hear", "can't write it down", e); return Heard(null) } finally { sound.delete() }
+    } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.e("Hear", "can't write it down", e); return null } finally { sound.delete() }
 }
 
 // The way speech recognition likes it: 16,000 samples a second, not too quiet, and a moment of silence at the end
@@ -58,7 +57,7 @@ fun english(have: List<String>, own: Locale = Locale.getDefault()): String? {
 }
 
 @RequiresApi(33)
-private suspend fun listen(c: Context, sound: File): Heard {
+private suspend fun listen(c: Context, sound: File): String? {
     val r = SpeechRecognizer.createOnDeviceSpeechRecognizer(c)
     fun ask(tongue: String) = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE, tongue).putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY)
@@ -68,9 +67,9 @@ private suspend fun listen(c: Context, sound: File): Heard {
         if (can != null) {
             val ready = english(can.installedOnDeviceLanguages)
             if (ready == null) {
-                val soon = english(can.pendingOnDeviceLanguages); val possible = english(can.supportedOnDeviceLanguages) ?: return Heard(null, soon != null)
+                val soon = english(can.pendingOnDeviceLanguages); val possible = english(can.supportedOnDeviceLanguages) ?: return null
                 if (soon == null) r.triggerModelDownload(ask(possible))
-                return Heard(null, true)
+                return null
             }
             tongue = ready
         }
@@ -80,11 +79,11 @@ private suspend fun listen(c: Context, sound: File): Heard {
                 .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, RATE).putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
             if (whole) i.putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE)
             val (parts, error) = withTimeoutOrNull(20_000) { answer(r, i) } ?: (emptyList<String>() to SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
-            tidy(parts)?.let { return Heard(it) }
-            if (error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE) { r.triggerModelDownload(ask(tongue)); return Heard(null, true) }
+            tidy(parts)?.let { return it }
+            if (error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE) { r.triggerModelDownload(ask(tongue)); return null }
             r.cancel()
         }
-        return Heard(null)
+        return null
     } finally { r.destroy() }
 }
 

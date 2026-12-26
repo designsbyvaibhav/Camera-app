@@ -115,26 +115,26 @@ class ScreensTest {
     @Test fun `a photo with a voice can be saved as a poster, with what was said`() {
         val s = state(9 * 60_000L, 3 * 3_600_000L); s.voices.add(s.shots[0].id); val kept = ArrayList<Shot>(); val posters = ArrayList<String>(); val written = ArrayList<String>()
         s.wave = { Wave(List(WAVES) { i -> abs(sin(i * .21f) * sin(i * .73f + 1)).coerceIn(.04f, 1f) }, 9) }
-        val ear = kotlinx.coroutines.CompletableDeferred<Heard>(); s.hear = { ear.await() }; s.keepPoster = { _, w -> posters.add(w) }; s.write = { _, w -> written.add(w) }
+        val ear = kotlinx.coroutines.CompletableDeferred<String?>(); s.hear = { ear.await() }; s.keepPoster = { _, w -> posters.add(w) }; s.write = { _, w -> written.add(w) }
         show(s, keep = { kept.add(it) }); fun settle(n: Int = 8) { repeat(n) { change {}; pass(100); Thread.sleep(60) } }
         fun tap(what: String) { rule.onNodeWithContentDescription(what).performClick(); settle() }
         rule.mainClock.autoAdvance = false; change { s.gallery = true }; settle(10)
         rule.onNode(hasContentDescription("with your voice", substring = true)).performClick(); settle(10)
-        tap("Save to your phone"); settle(); snap("choice"); assertTrue(kept.isEmpty()); tap("Save the Polaroid"); assertEquals(1, kept.size); rule.onNodeWithContentDescription("Make an A4 poster").assertDoesNotExist()
-        tap("Save to your phone"); tap("Make an A4 poster"); snap("poster-wait"); tap("Save the poster"); assertTrue(posters.isEmpty()) // nothing to save yet
-        val said = "The lighthouse was closed, but we climbed the fence and had the whole sea to ourselves."
-        s.hush(); ear.complete(Heard(said)); settle(12); snap("poster-ready"); rule.onNode(hasSetTextAction()).assertDoesNotExist()
+        val said = "The lighthouse was closed, but we climbed the fence and had the whole sea to ourselves."; val offer = rule.onNodeWithContentDescription("Make an A4 poster")
+        tap("Save to your phone"); offer.assertDoesNotExist(); assertEquals(1, kept.size); s.hush() // still listening: no word of a poster
+        ear.complete(said); settle(); tap("Save to your phone"); settle(); snap("choice"); assertEquals(1, kept.size); tap("Save the Polaroid"); assertEquals(2, kept.size); offer.assertDoesNotExist()
+        tap("Save to your phone"); tap("Make an A4 poster"); settle(); snap("poster-ready"); rule.onNode(hasSetTextAction()).assertDoesNotExist()
         rule.onNodeWithContentDescription("Your poster: $said").assertExists(); tap("Save the poster"); assertEquals(listOf(said), posters)
-        rule.onAllNodesWithContentDescription("Close").onLast().performClick(); settle(); assertEquals(posters, written); rule.onNodeWithContentDescription("Save the poster").assertDoesNotExist(); assertEquals(1, kept.size)
+        rule.onAllNodesWithContentDescription("Close").onLast().performClick(); settle(); assertEquals(posters, written); rule.onNodeWithContentDescription("Save the poster").assertDoesNotExist(); assertEquals(2, kept.size)
         tap("Close"); rule.onAllNodes(hasContentDescription("Photo taken", substring = true)).onLast().performClick(); settle(10)
-        tap("Save to your phone"); assertEquals(2, kept.size); rule.onNodeWithContentDescription("Make an A4 poster").assertDoesNotExist() // no voice, no poster
+        tap("Save to your phone"); assertEquals(3, kept.size); rule.onNodeWithContentDescription("Make an A4 poster").assertDoesNotExist() // no voice, no poster
     }
 
-    @Test fun `when the phone can't write it down, the poster has no words`() {
-        val s = state(9 * 60_000L); s.voices.add(s.shots[0].id); s.hear = { Heard(null) }; val posters = ArrayList<String>(); s.keepPoster = { _, w -> posters.add(w) }; show(s); fun settle() { repeat(9) { change {}; pass(100); Thread.sleep(50) } }
+    @Test fun `when the phone can't write it down, no poster is offered`() {
+        val s = state(9 * 60_000L); s.voices.add(s.shots[0].id); s.hear = { null }; var kept = 0; show(s, keep = { kept++; s.say("Saved to your gallery.", glad = true) }); fun settle() { repeat(9) { change {}; pass(100); Thread.sleep(50) } }
         rule.mainClock.autoAdvance = false; change { s.gallery = true }; settle()
-        for (k in listOf("with your voice", "Save to your phone", "Make an A4 poster")) { rule.onNode(hasContentDescription(k, substring = true)).performClick(); settle() }
-        rule.onNodeWithText("Couldn’t make out the words.").assertExists(); snap("poster-none"); rule.onNodeWithContentDescription("Save the poster").performClick(); settle(); assertEquals(listOf(""), posters)
+        for (k in listOf("with your voice", "Save to your phone")) { rule.onNode(hasContentDescription(k, substring = true)).performClick(); settle() }
+        settle(); snap("no-words"); assertEquals(1, kept); rule.onNodeWithContentDescription("Make an A4 poster").assertDoesNotExist()
     }
 
     @Test fun `messages are written by hand, and leave by themselves`() {
