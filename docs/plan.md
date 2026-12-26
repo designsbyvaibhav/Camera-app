@@ -16,7 +16,7 @@ Build this as a real Android app that runs on a phone.
 
 - Kotlin with Jetpack Compose, and CameraX for the camera.
 - Photos saved as files in the app's private storage, with a small Room database for the date, time and film.
-- No account, no internet and no backend in the first version. Camera is the only permission, plus the microphone for voice notes, asked the first time the shutter is held.
+- No account, no internet and no backend in the first version. Camera is the only permission, plus the microphone for voice notes, asked together when the app first opens.
 
 ### Build order
 

@@ -12,6 +12,7 @@ import android.provider.MediaStore
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -131,5 +132,19 @@ class RulesTest {
         assertFalse(record("tap", 100)); assertFalse(v.part("tap").exists()); assertEquals(emptyList<String>(), v.all())
         assertTrue(record("a", 1000)); assertEquals(listOf("a"), Voices(c.filesDir).all()); assertEquals("sound", v.file("a").readText())
         assertTrue(v.file("a").path.startsWith(c.dataDir.path))
+    }
+
+    @Test fun `the camera and microphone are asked for together when the app opens, the microphone only once`() {
+        val app = shadowOf(RuntimeEnvironment.getApplication())
+        fun asked(): List<String> = Robolectric.buildActivity(MainActivity::class.java).create().start().resume().get().let { shadowOf(it).lastRequestedPermission?.requestedPermissions?.toList().orEmpty() }
+        val camera = android.Manifest.permission.CAMERA; val microphone = android.Manifest.permission.RECORD_AUDIO
+        app.denyPermissions(camera, microphone)
+        assertEquals(listOf(camera, microphone), asked()); assertEquals(listOf(camera), asked())
+    }
+
+    @Test fun `someone who updates is asked for the microphone too`() {
+        shadowOf(RuntimeEnvironment.getApplication()).run { grantPermissions(android.Manifest.permission.CAMERA); denyPermissions(android.Manifest.permission.RECORD_AUDIO) }
+        val a = Robolectric.buildActivity(MainActivity::class.java).create().start().resume().get()
+        assertEquals(listOf(android.Manifest.permission.RECORD_AUDIO), shadowOf(a).lastRequestedPermission.requestedPermissions.toList())
     }
 }

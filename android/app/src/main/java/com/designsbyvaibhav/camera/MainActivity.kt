@@ -36,6 +36,7 @@ import kotlinx.coroutines.*
 import java.util.TimeZone
 import java.util.concurrent.Executors
 
+private const val ASKED = "asked for the microphone"
 private const val NO_CAMERA = "The camera is off. Allow camera access for this app to take photos."
 
 // Photos are finished and saved here, one after the other. It outlives the screen on purpose.
@@ -45,7 +46,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var s: State; private lateinit var finder: Finder; private lateinit var camera: Camera; private lateinit var feel: Feel
     private lateinit var voices: Voices; private lateinit var recorder: Recorder; private var playing: Job? = null
     private var asking = false
-    private val ask = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> asking = false; if (ok) wake() else s.say(NO_CAMERA, true) }
+    private val ask = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { asking = false; if (allowed()) wake() else s.say(NO_CAMERA, true) }
     private val askVoice = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         s.say(if (ok) "Your photo is saved. From now on, hold the shutter and speak to add your voice." else "Your photo is saved. To add your voice, allow the microphone for this app in your phone’s settings.")
     }
@@ -69,7 +70,13 @@ class MainActivity : ComponentActivity() {
     @Suppress("DEPRECATION")
     private fun wake() {
         if (allowed()) { if (s.stays) s.hush(); camera.start(windowManager.defaultDisplay.rotation) }
-        else if (!asking && !s.stays) { asking = true; ask.launch(Manifest.permission.CAMERA) }
+        if (asking || s.stays) return
+        // The microphone is asked for when the app opens, so that no question gets in the way of the first
+        // voice note. Only once: after a refusal it is asked again when the shutter is held.
+        val once = getPreferences(MODE_PRIVATE); val want = ArrayList<String>()
+        if (!allowed()) want.add(Manifest.permission.CAMERA)
+        if (!allowed(Manifest.permission.RECORD_AUDIO) && !once.getBoolean(ASKED, false)) { want.add(Manifest.permission.RECORD_AUDIO); once.edit().putBoolean(ASKED, true).apply() }
+        if (want.isNotEmpty()) { asking = true; ask.launch(want.toTypedArray()) }
     }
 
     // while a voice is recorded, the viewfinder stands still at the moment of the photo
@@ -88,7 +95,7 @@ class MainActivity : ComponentActivity() {
     private fun shoot(view: Size, voice: Boolean): Boolean {
         if (!allowed()) {
             // Android stops asking after two refusals; from then on only its settings can change it
-            if (shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)) { asking = true; ask.launch(Manifest.permission.CAMERA) }
+            if (shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)) { asking = true; ask.launch(arrayOf(Manifest.permission.CAMERA)) }
             else startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
             return false
         }
