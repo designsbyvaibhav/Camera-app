@@ -5,6 +5,13 @@ Every version of the Android app, newest first. Add an entry with every new vers
 To go back to an older version, build its commit with a higher `versionCode` and install it as an update.
 Android doesn't install an older APK over a newer one, and uninstalling removes the photos in the app.
 
+## 1.7 (26 Dec 2026)
+
+- Voice notes play on the Polaroid itself, with a player drawn in the same blue pen as the date. The Polaroid grows a little longer for it.
+- Playing can be paused and goes on from the same place.
+
+Commit `6f21630`
+
 ## 1.6 (26 Dec 2026)
 
 - Polaroids look like real ones: straight corners, an off-white card, a wider strip at the bottom.
