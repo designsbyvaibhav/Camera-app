@@ -139,6 +139,12 @@ An Android app for taking Polaroid-style photos directly in the app. The Polaroi
 - **Messages (Android, 26 Dec 2026):** short, handwritten at the top of the screen, and written out stroke by stroke as if someone writes them there. Red ink when something needs attention, blue for good news. Two lines at most. When the phone is set to skip animations they appear at once.
 - **App icon:** a plain white Polaroid frame on red. It stays the same; Android can't show progress on it.
 
+## Waiting for the next version
+
+The owner decides when these are built. Until they ask for it, show images only: don't change the app and don't make an APK (decided 26 Dec 2026).
+
+- The Polaroid in the save choice has no voice icon, because the saved Polaroid doesn't have one either.
+
 ## Leaning towards
 
 - Timeline on the left instead of in the centre.
