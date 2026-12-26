@@ -92,16 +92,16 @@ fun DrawScope.shutter(pressed: Float, red: Float = 0f) {
         inner(4f, 6f, 12f, Color(0xFF7A120C).copy(alpha = .5f * red), k, r); inner(-3f, -4f, 8f, Color(0xFFFF9A8E).copy(alpha = .45f * red), k, r)
     }
 }
-// White wave lines, one per level. outwards: they start in the middle and travel to both sides; otherwise they travel to the left
-fun DrawScope.waves(levels: List<Float>, from: Float, to: Float, outwards: Boolean, alpha: Float) {
+// White wave lines, one per level. They start in the middle and travel to both sides, so a thumb doesn't hide them
+fun DrawScope.waves(levels: List<Float>, from: Float, to: Float, alpha: Float) {
     val w = 3.dp.toPx(); val step = 7.dp.toPx(); val mid = size.height / 2; val tall = size.height * .56f; val fade = 26.dp.toPx()
     fun line(x: Float, back: Int) {
         val h = w + (tall - w) * (levels.getOrNull(levels.size - 1 - back) ?: 0f)
         val a = (min(x - from, to - x) / fade).coerceIn(0f, 1f) * alpha
         if (a > 0) drawLine(Color.White.copy(alpha = a), Offset(x, mid - (h - w) / 2), Offset(x, mid + (h - w) / 2 + .01f), w, StrokeCap.Round)
     }
-    if (outwards) { val m = (from + to) / 2; var i = 0; while (m + i * step < to) { line(m + i * step, i); if (i > 0) line(m - i * step, i); i++ } }
-    else { var i = 0; while (to - i * step > from) { line(to - i * step, i); i++ } }
+    val m = (from + to) / 2; var i = 0
+    while (m + i * step < to) { line(m + i * step, i); if (i > 0) line(m - i * step, i); i++ }
 }
 // gallery and zoom on the camera
 fun DrawScope.key(corner: Float) {

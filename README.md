@@ -54,7 +54,7 @@ every update.
 
 Photos are files in the app's private storage, which gallery apps can't see. A photo only reaches the phone's
 gallery (`Pictures/Polaroid`) when someone presses the save key on it (`Keep.kt`). Uninstalling the app removes
-its photos; the saved copies stay. Colours, timings and films are in `Settings.kt`. The film look exists
+its photos; the saved copies stay. Voice notes work the same way (`Voice.kt`), but are never in the gallery. Colours, timings and films are in `Settings.kt`. The film look exists
 twice and has to stay the same: `Develop.kt` for the photo and `Shaders.kt` for the viewfinder.
 
 The web version is still called "Camera app".

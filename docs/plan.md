@@ -16,7 +16,7 @@ Build this as a real Android app that runs on a phone.
 
 - Kotlin with Jetpack Compose, and CameraX for the camera.
 - Photos saved as files in the app's private storage, with a small Room database for the date, time and film.
-- No account, no internet and no backend in the first version. Camera is the only permission.
+- No account, no internet and no backend in the first version. Camera is the only permission, plus the microphone for voice notes, asked the first time the shutter is held.
 
 ### Build order
 
@@ -35,6 +35,7 @@ Build this as a real Android app that runs on a phone.
 - **Shutter:** one press and you're done. The viewfinder blinks black for about a quarter of a second, with a short click sound and a light vibration. A blank, undeveloped Polaroid appears and shrinks into the gallery key in about half a second, and the key gives a small nudge. The picture itself is not shown and nothing needs tapping. The camera is ready for the next shot while this plays.
 - **Developing happens in the gallery:** 2 minutes, counted from the moment the photo was taken, not from when the gallery is opened. It carries on while the app is closed, so someone who looks an hour later sees finished photos. The picture starts as dark grey-blue (#3D4247) and stays dark for about the first 12%. It then comes up slowly, reaching about 22% at 45% of the time and 60% at 75%, under a milky grey-green wash (#8B8A76) that fades away at the end.
 - **Progress:** while a photo develops, a small ring fills up in the white strip under the picture, next to the time left ("2 min left", "50 sec left", "Almost there"). When it finishes, both are replaced by the time the photo was taken. It works the same in Timeline and Cards.
+- **Voice note (Android, added 26 Dec 2026):** holding the shutter for about a third of a second takes the photo and records a voice with it until it is let go, for up to 1 minute. The shutter stretches to the full width and turns red, with white wave lines that follow the voice and run out from the middle to both sides, so the thumb doesn't hide them; gallery and zoom fade away meanwhile. The words "Hold to record a voice note" stand above the shutter and roll over to "Recording". The time shows on the glass. A Polaroid with a voice has a small wave mark in its white strip. Up close, a play key at the bottom left plays it, with a ring for how far it is; tapping again stops it. Voices stay inside the app, and like photos they are never deleted.
 - **Changing film:** swipe left for the next film, right for the previous one. The new look wipes in under the finger, and letting go after about 44 px confirms it. The film's name shows near the bottom of the viewfinder during the swipe, then fades about a second after. It also shows once when the camera opens. It stops at the first and last film. Offer the same change through the phone's screen reader.
 - **Timeline:** newest first. The day number shows once per day. Photos start at 60% size with extra tilt at the bottom of the screen, then grow and settle as they scroll up. Resting tilts are between -4 and 3.5 degrees.
 - **Cards:** newest first, one card per photo, no tilt.
@@ -117,7 +118,7 @@ An Android app for taking Polaroid-style photos directly in the app. The Polaroi
 - **Opens straight to the camera.** No splash screen, no intro, no onboarding.
 - **Only two places: the camera and the gallery.** Nothing else to it.
 - **Fast, no thinking.** Open the camera, take the photo, put your phone away.
-- **The phone looks and feels like a real camera** (skeuomorphic, but modern). Only three controls on it: gallery, shutter and zoom. No flash, and no text on the body.
+- **The phone looks and feels like a real camera** (skeuomorphic, but modern). Only three controls on it: gallery, shutter and zoom. No flash. The only text on the body is the line above the shutter that explains voice notes.
 - **A few film filters, changed only by swiping the viewfinder.** No filter buttons or list. You see the look live, before you shoot.
 - **Nothing looks like a plain camera photo.** The viewfinder and every photo always have a Polaroid feel.
 - **No preview after the shot.** You press the shutter and put your phone away.

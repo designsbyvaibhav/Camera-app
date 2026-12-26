@@ -31,7 +31,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.zIndex
@@ -86,8 +85,8 @@ fun CameraScreen(s: State, finder: Finder?, feel: Feel?, zoomTo: (Float) -> Unit
     val stretch by animateFloatAsState(if (s.recording) 1f else 0f, if (s.still) snap() else tween(VOICE_OPEN, easing = CubicBezierEasing(.25f, 1.15f, .4f, 1f)))
     fun GraphicsLayerScope.aside(way: Int) {
         val o = stretch.coerceIn(0f, 1f)
-        if (look == 1) { translationX = way * 34.dp.toPx() * o; scaleX = 1 - .46f * o; scaleY = scaleX; alpha = 1 - .35f * o }
-        else { translationX = way * 40.dp.toPx() * o; alpha = 1 - (o * 1.6f).coerceAtMost(1f) }
+        compositingStrategy = CompositingStrategy.ModulateAlpha // keeps the soft shadows whole
+        translationX = way * 40.dp.toPx() * o; alpha = 1 - (o * 1.6f).coerceAtMost(1f)
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().drawBehind { body() }) {
@@ -140,23 +139,37 @@ fun CameraScreen(s: State, finder: Finder?, feel: Feel?, zoomTo: (Float) -> Unit
                     val a by animateFloatAsState(if (shown) 1f else 0f, tween(if (shown) 120 else 450))
                     BasicText(name, Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp).graphicsLayer { alpha = if (s.recording) 0f else a }.clearAndSetSemantics {},
                         style = TextStyle(Color.White, 24.sp, FontWeight.SemiBold, fontFamily = NUM, shadow = Shadow(Color(0xBB000000), Offset(0f, 2f), 16f)))
-                    if (s.recording && look != 2) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp).clearAndSetSemantics {}, verticalAlignment = Alignment.CenterVertically) {
+                    if (s.recording) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp).clearAndSetSemantics {}, verticalAlignment = Alignment.CenterVertically) {
                         Spacer(Modifier.size(11.dp).drawBehind { drawCircle(HOT) }); Spacer(Modifier.width(9.dp))
                         BasicText("%d:%02d".format(s.seconds / 60, s.seconds % 60), style = TextStyle(Color.White, 24.sp, FontWeight.SemiBold, fontFamily = NUM, fontFeatureSettings = "tnum", shadow = Shadow(Color(0xBB000000), Offset(0f, 2f), 16f)))
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().height(panel + bottom).padding(bottom = 6.dp + bottom), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f).graphicsLayer { aside(-1) }, Alignment.Center) {
-                    val n = s.shots.size
-                    Pressable("Open the gallery" + if (n > 0) ", $n photo${if (n == 1) "" else "s"}" else "", Modifier.size(key).onGloballyPositioned { gallery = it.boundsInRoot() }.graphicsLayer { scaleX = nudge.value; scaleY = nudge.value },
-                        { key(corner.toPx()); pressed(it, corner.toPx()) }, open) { Icon(32.dp, Color(0xFF74747C), 1.5f, *Icons.gallery) }
+            Box(Modifier.fillMaxWidth().height(panel + bottom)) {
+                Row(Modifier.fillMaxSize().padding(top = 5.dp, bottom = 1.dp + bottom), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f).graphicsLayer { aside(-1) }, Alignment.Center) {
+                        val n = s.shots.size
+                        Pressable("Open the gallery" + if (n > 0) ", $n photo${if (n == 1) "" else "s"}" else "", Modifier.size(key).onGloballyPositioned { gallery = it.boundsInRoot() }.graphicsLayer { scaleX = nudge.value; scaleY = nudge.value },
+                            { key(corner.toPx()); pressed(it, corner.toPx()) }, open) { Icon(32.dp, Color(0xFF74747C), 1.5f, *Icons.gallery) }
+                    }
+                    Shutter(s, Modifier.zIndex(1f).size(key), stretch, room, ::press, endVoice)
+                    Box(Modifier.weight(1f).graphicsLayer { aside(1) }, Alignment.Center) { Zoom(key, corner, s, feel, ::label, zoomTo) }
                 }
-                Shutter(s, Modifier.zIndex(1f).size(key), stretch, room, ::press, endVoice)
-                Box(Modifier.weight(1f).graphicsLayer { aside(1) }, Alignment.Center) { Zoom(key, corner, s, feel, ::label, zoomTo) }
+                Hint(stretch, Modifier.align(Alignment.TopCenter).height((panel - key) / 2 + 2.dp))
             }
         }
         Fly(fly.value, glass, gallery)
+    }
+}
+
+// What holding the shutter does. While it records, the words roll over to "Recording"
+@Composable
+private fun Hint(open: Float, modifier: Modifier) {
+    val o = open.coerceIn(0f, 1f); val size = with(LocalDensity.current) { 14.dp.toSp() } // there is only room for one size
+    Box(modifier.fillMaxWidth().clearAndSetSemantics {}, Alignment.Center) {
+        @Composable fun words(t: String, colour: Color, weight: FontWeight, shown: Float, down: Dp) =
+            BasicText(t, Modifier.offset { IntOffset(0, down.roundToPx()) }, style = TextStyle(colour, size, weight, fontFamily = TEXT), color = { colour.copy(alpha = shown.coerceIn(0f, 1f)) })
+        words(HINT, MUTE, FontWeight.Medium, 1 - o * 2, (-10).dp * o); words("Recording", HOT, FontWeight.SemiBold, o * 2 - 1, 10.dp * (1 - o))
     }
 }
 
@@ -173,18 +186,11 @@ fun Pressable(what: String, modifier: Modifier, draw: androidx.compose.ui.graphi
 private fun Shutter(s: State, modifier: Modifier, open: Float, room: Dp, press: (Boolean) -> Boolean, endVoice: () -> Unit) {
     var down by remember { mutableStateOf(false) }; val p by animateFloatAsState(if (down) 1f else 0f, tween(if (down) 50 else 200))
     val take by rememberUpdatedState(press); val end by rememberUpdatedState(endVoice)
-    val ink = androidx.compose.ui.text.rememberTextMeasurer()
     Box(modifier.drawBehind {
-        val wide = if (look == 1) room.toPx() * .62f else room.toPx() - 12.dp.toPx()
-        val out = (wide - size.width).coerceAtLeast(0f) / 2 * open; val low = if (look == 1) 0f else size.height * .1f * open.coerceIn(0f, 1f)
+        val out = (room.toPx() - 12.dp.toPx() - size.width).coerceAtLeast(0f) / 2 * open; val low = size.height * .1f * open.coerceIn(0f, 1f)
         inset(-out, low, -out, low) {
-            shutter(p, open.coerceIn(0f, 1f)); val a = ((open - .45f) / .55f).coerceIn(0f, 1f)
-            val e = 22.dp.toPx()
-            if (look == 2) {
-                waves(s.levels, e, size.width - 92.dp.toPx(), false, a)
-                val t = ink.measure("%d:%02d".format(s.seconds / 60, s.seconds % 60), TextStyle(Color.White, 26.sp, FontWeight.SemiBold, fontFamily = NUM, fontFeatureSettings = "tnum"))
-                drawText(t, Color.White, Offset(size.width - 30.dp.toPx() - t.size.width, (size.height - t.size.height) / 2), a)
-            } else waves(s.levels, e, size.width - e, true, a)
+            shutter(p, open.coerceIn(0f, 1f))
+            waves(s.levels, 22.dp.toPx(), size.width - 22.dp.toPx(), ((open - .45f) / .55f).coerceIn(0f, 1f))
         }
     }
         .semantics { contentDescription = "Take a photo. Hold to add your voice"; role = Role.Button; onClick { take(false) } }

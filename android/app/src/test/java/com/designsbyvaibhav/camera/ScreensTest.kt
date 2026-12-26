@@ -31,7 +31,7 @@ class ScreensTest {
         val src = dir?.let { File(it, "in.png") }?.takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
         ages.forEachIndexed { i, a ->
             val shot = newShot(now - a, 0, FILMS[i % 4].name); val px = IntArray(1080 * 1080) { Color.rgb(200, 150, 90) }
-            (dir?.let { File(it, "in$i.png") }?.takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) } ?: src)?.getPixels(px, 0, 1080, 0, 0, 1080, 1080); develop(px, 1080, FILMS[i % 4], 1); s.store.add(shot, px); s.shots.add(shot)
+            src?.getPixels(px, 0, 1080, 0, 0, 1080, 1080); develop(px, 1080, FILMS[i % 4], 1); s.store.add(shot, px); s.shots.add(shot)
         }
         return s
     }
@@ -84,9 +84,9 @@ class ScreensTest {
         change { s.live = true }; rule.waitForIdle(); rule.mainClock.autoAdvance = false; val key = rule.onNodeWithContentDescription(SHUTTER)
         key.performTouchInput { down(center) }; pass(100); key.performTouchInput { up() }; pass(1000)
         assertEquals(listOf(false), took); assertEquals(0, ended)
-        key.performTouchInput { down(center) }; pass(300); assertEquals(1, took.size); pass(7500); snap("recording")
+        key.performTouchInput { down(center) }; pass(300); assertEquals(1, took.size); pass(130); snap("turning"); repeat(110) { pass(64); change { s.levels.add(kotlin.math.abs(kotlin.math.sin(it * .13f) * kotlin.math.sin(it * .47f + 1))) } }; snap("recording")
         assertEquals(listOf(false, true), took); assertEquals(0, ended)
-        key.performTouchInput { up() }; pass(100); assertEquals(1, ended); assertEquals(2, took.size)
+        key.performTouchInput { up() }; rule.waitForIdle(); pass(160); snap("letgo"); pass(500); snap("back"); assertEquals(1, ended); assertEquals(2, took.size)
         key.performTouchInput { down(center) }; pass(VOICE_MOST * 1000L + 2000); assertFalse(s.recording); key.performTouchInput { up() }; pass(100)
         assertEquals(3, took.size)
     }
@@ -103,21 +103,6 @@ class ScreensTest {
         rule.onAllNodes(hasContentDescription("Photo taken", substring = true)).onLast().performClick(); repeat(8) { pass(100) }
         rule.onNodeWithContentDescription("Save to your phone").assertExists(); rule.onNodeWithContentDescription("Play your voice").assertDoesNotExist()
     }
-
-    private fun looks(k: Int) {
-        look = k; val s = state(); val r = kotlin.random.Random(4)
-        show(s, shoot = { if (it) s.recording = true; true }, endVoice = { s.recording = false })
-        change { s.live = true }; rule.mainClock.autoAdvance = false; pass(3000); snap("look$k-0"); val key = rule.onNodeWithContentDescription(SHUTTER)
-        key.performTouchInput { down(center) }; pass(320); snap("look$k-1"); pass(48)
-        for (i in 0..150) {
-            if (i < 8 || i % 4 == 0 && i < 24) snap("look$k-f%03d".format(i)); if (i in 60..119 step 2) snap("look$k-w%03d".format(i))
-            pass(64); val v = i * .064; val talk = kotlin.math.abs(kotlin.math.sin(v * 2.1)) * kotlin.math.abs(kotlin.math.sin(v * 7.3 + 1)); change { s.levels.add((.08 + .9 * talk * (.55 + .45 * r.nextDouble())).toFloat()) }
-        }
-        snap("look$k-2"); key.performTouchInput { up() }; for (i in 0..5) { pass(64); snap("look$k-z$i") }; look = 0
-    }
-    @Test fun look0() = looks(0)
-    @Test fun look1() = looks(1)
-    @Test fun look2() = looks(2)
 }
 
 private const val SHUTTER = "Take a photo. Hold to add your voice"
