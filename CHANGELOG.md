@@ -1,0 +1,55 @@
+# Changelog
+
+Every version of the Android app, newest first. Add an entry with every new version.
+
+To go back to an older version, build its commit with a higher `versionCode` and install it as an update.
+Android doesn't install an older APK over a newer one, and uninstalling removes the photos in the app.
+
+## 1.5 (26 Dec 2026)
+
+- The viewfinder stands still at the moment of the photo while a voice note is recorded.
+- Zoom, gallery and changing film do nothing during a recording.
+- The app opens in black and white (Mono), which has more contrast. Classic, Sunny and Cool follow.
+
+Commit `e07af22`
+
+## 1.4 (26 Dec 2026)
+
+- The recording time is inside the red button, and the waves travel to the left.
+- Slower, smoother animation: the shutter turns red, grows to both sides, then shows the waves and time.
+- With a voice note, the blank Polaroid flies to the gallery key after the shutter is let go.
+
+Commit `5e7006d`
+
+## 1.3.1 (26 Dec 2026)
+
+- Smaller text above the shutter.
+
+Commit `6654a1c`
+
+## 1.3 (26 Dec 2026)
+
+- Voice notes: hold the shutter to take a photo and record up to 1 minute with it.
+- A wave mark on Polaroids with a voice, and a play key up close.
+- "Hold to record a voice note" above the shutter, which changes to "Recording".
+
+Commit `21895c7`
+
+## 1.2 (26 Dec 2026)
+
+- Photos stay private in the app. Only the ones that are saved from the app reach the phone's gallery.
+- Uninstalling the app removes its photos, without asking to keep them.
+
+Commit `65c7af6`
+
+## 1.1 (25 Dec 2026)
+
+- Sharper photos, up to 2160 x 2160, with finer grain and a weaker glow.
+
+Commit `4ec3286`
+
+## 1.0 (25 Dec 2026)
+
+- First Android app, with the design and films of the web version.
+
+Commit `3cc1ef6`

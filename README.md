@@ -49,8 +49,8 @@ are larger (up to 2160 x 2160) and sharper than the web version's, with less gra
 
 **The signing key is not in this repository.** Put `polaroid.jks` and `keystore.properties` in `android/`
 before building a release. An update only installs over the old app if it is signed with the same key, and
-uninstalling removes the photos, so never lose it. Raise `versionCode` in `app/build.gradle.kts` for
-every update.
+uninstalling removes the photos, so never lose it. For every update, raise `versionCode` and
+`versionName` in `app/build.gradle.kts` and add an entry to [CHANGELOG.md](CHANGELOG.md).
 
 Photos are files in the app's private storage, which gallery apps can't see. A photo only reaches the phone's
 gallery (`Pictures/Polaroid`) when someone presses the save key on it (`Keep.kt`). Uninstalling the app removes
