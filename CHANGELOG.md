@@ -5,6 +5,13 @@ Every version of the Android app, newest first. Add an entry with every new vers
 To go back to an older version, build its commit with a higher `versionCode` and install it as an update.
 Android doesn't install an older APK over a newer one, and uninstalling removes the photos in the app.
 
+## 1.6 (26 Dec 2026)
+
+- Polaroids look like real ones: straight corners, an off-white card, a wider strip at the bottom.
+- The date and time are handwritten in blue ink, on every Polaroid and on the copy saved to the phone.
+
+Commit `fe42b6a`
+
 ## 1.5.1 (26 Dec 2026)
 
 - The app asks for the camera and the microphone together when it first opens, so nothing interrupts the
