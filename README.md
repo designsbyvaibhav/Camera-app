@@ -49,11 +49,12 @@ are larger (up to 2160 x 2160) and sharper than the web version's, with less gra
 
 **The signing key is not in this repository.** Put `polaroid.jks` and `keystore.properties` in `android/`
 before building a release. An update only installs over the old app if it is signed with the same key, and
-uninstalling can remove the photos, so never lose it. Raise `versionCode` in `app/build.gradle.kts` for
+uninstalling removes the photos, so never lose it. Raise `versionCode` in `app/build.gradle.kts` for
 every update.
 
-Photos are files in the app's private storage. Once developed, each is also copied to `Pictures/Polaroid`
-in the phone's gallery (`Copies.kt`). Colours, timings and films are in `Settings.kt`. The film look exists
+Photos are files in the app's private storage, which gallery apps can't see. A photo only reaches the phone's
+gallery (`Pictures/Polaroid`) when someone presses the save key on it (`Keep.kt`). Uninstalling the app removes
+its photos; the saved copies stay. Colours, timings and films are in `Settings.kt`. The film look exists
 twice and has to stay the same: `Develop.kt` for the photo and `Shaders.kt` for the viewfinder.
 
 The web version is still called "Camera app".

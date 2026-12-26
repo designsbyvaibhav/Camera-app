@@ -55,7 +55,6 @@ class MainActivity : ComponentActivity() {
         finder = Finder { runOnUiThread { s.live = true } }
         camera = Camera(this, finder) { p -> if (p != null) s.say(p, true) else if (s.stays) s.hush() }
         lab.execute { val all = s.store.all(); runOnUiThread { val have = s.shots.map { it.id }.toSet(); s.shots.addAll(all.filter { it.id !in have }) } }
-        copies()
         setContent { App(s, finder, feel, camera::zoomTo, ::shoot, ::keepOne) }
     }
     override fun onStart() { super.onStart(); s.still = !ValueAnimator.areAnimatorsEnabled(); finder.still = s.still; wake() }
@@ -68,7 +67,6 @@ class MainActivity : ComponentActivity() {
         if (allowed()) { if (s.stays) s.hush(); camera.start(windowManager.defaultDisplay.rotation) }
         else if (!asking && !s.stays) { asking = true; ask.launch(Manifest.permission.CAMERA) }
     }
-    private fun copies() { val c = applicationContext; Thread { if (Copies.run(c)) Copies.later(c) }.start() }
 
     // one press and you're done. False when there was nothing to take
     private fun shoot(view: Size): Boolean {
@@ -81,7 +79,7 @@ class MainActivity : ComponentActivity() {
         if (!s.live || view.isEmpty()) { wake(); return false }
         feel.click(); feel.buzz(14)
         val t = System.currentTimeMillis(); val film = FILMS[s.film]
-        val shot = newShot(t, TimeZone.getDefault().getOffset(t) / 1000, film.name); val c = applicationContext
+        val shot = newShot(t, TimeZone.getDefault().getOffset(t) / 1000, film.name)
         s.waiting.add(shot.id); s.shots.add(0, shot)
         camera.take(view.width, view.height) { px ->
             if (px == null) runOnUiThread { s.shots.remove(shot); s.waiting.remove(shot.id); s.say("The camera didn’t give a picture. Please try again.") }
@@ -93,7 +91,7 @@ class MainActivity : ComponentActivity() {
                     if (!told) { told = true; runOnUiThread { s.say("That photo isn’t saved yet. Keep the app open while it tries again.") } }
                     Thread.sleep(5000)
                 }
-                Copies.later(c); runOnUiThread { s.waiting.remove(shot.id) }
+                runOnUiThread { s.waiting.remove(shot.id) }
             }
         }
         return true

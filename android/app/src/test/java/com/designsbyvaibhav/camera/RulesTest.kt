@@ -1,15 +1,22 @@
 package com.designsbyvaibhav.camera
 
+import android.content.ContentProvider
+import android.content.ContentValues
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.net.Uri
+import android.provider.MediaStore
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowContentResolver
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.file.Files
@@ -86,11 +93,29 @@ class RulesTest {
         val s = Store(root()); val shot = newShot(1000, 0, "Classic"); s.add(shot, px); assertEquals(PHOTO, BitmapFactory.decodeFile(s.file(shot).path).width)
     }
 
-    @Test fun `a copy waits until the photo has developed, and is made once`() {
-        val c = RuntimeEnvironment.getApplication(); val s = Store(c.filesDir); val now = System.currentTimeMillis()
-        s.add(newShot(now, 0, "Classic"), grey); assertTrue(Copies.run(c)); assertFalse(File(c.filesDir, "copied.txt").exists())
-        val old = newShot(now - 2 * DEVELOP, 0, "Classic"); s.add(old, grey); Copies.run(c); Copies.run(c)
-        assertEquals(old.id + "\n", File(c.filesDir, "copied.txt").readText())
-        assertEquals(2, s.all().size)
+    @Test fun `a photo only reaches the phone's gallery when it is saved, and stays in the app`() {
+        val c = RuntimeEnvironment.getApplication(); val pictures = ArrayList<ContentValues>()
+        ShadowContentResolver.registerProviderInternal(MediaStore.AUTHORITY, object : ContentProvider() {
+            override fun onCreate() = true
+            override fun insert(u: Uri, v: ContentValues?): Uri { pictures.add(ContentValues(v)); return Uri.withAppendedPath(u, "1") }
+            override fun update(u: Uri, v: ContentValues?, w: String?, a: Array<String>?) = 1
+            override fun delete(u: Uri, w: String?, a: Array<String>?) = 0
+            override fun query(u: Uri, p: Array<String>?, w: String?, a: Array<String>?, o: String?) = null
+            override fun getType(u: Uri) = null
+        })
+        val out = ByteArrayOutputStream(); shadowOf(c.contentResolver).registerOutputStream(Uri.withAppendedPath(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), "1"), out)
+        val s = Store(c.filesDir); val a = newShot(1000, 0, "Classic"); val b = newShot(2000, 0, "Cool"); s.add(a, grey); s.add(b, grey)
+        assertTrue(s.file(a).path.startsWith(c.dataDir.path)); assertEquals(0, pictures.size)
+        keep(c, a, "1 Jan", "12:00")
+        assertEquals(listOf("polaroid-frame-${a.id}.jpg"), pictures.map { it.getAsString(MediaStore.Images.Media.DISPLAY_NAME) })
+        assertTrue(out.size() > 0); assertEquals(listOf(b, a), s.all())
+    }
+
+    @Test fun `uninstalling takes the photos along, and nothing copies them in the background`() {
+        val c = RuntimeEnvironment.getApplication()
+        val info = c.packageManager.getPackageInfo(c.packageName, PackageManager.GET_SERVICES)
+        assertTrue(info.services.orEmpty().none { it.name.startsWith("com.designsbyvaibhav") })
+        val manifest = File("src/main/AndroidManifest.xml").readText()
+        assertTrue("android:hasFragileUserData=\"false\"" in manifest); assertTrue("android:allowBackup=\"false\"" in manifest)
     }
 }
