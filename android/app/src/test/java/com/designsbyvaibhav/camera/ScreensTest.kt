@@ -14,6 +14,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.nio.file.Files
+import kotlin.math.abs
+import kotlin.math.sin
 
 // Draws the real screens. With -Dshots=<folder> the pictures are kept there to look at.
 @RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [35], qualifiers = "w390dp-h844dp-xhdpi")
@@ -21,7 +23,7 @@ class ScreensTest {
     @get:Rule val rule = createComposeRule()
     private val dir = System.getProperty("shots")?.let(::File)
     private lateinit var view: android.view.View
-    private fun show(s: State, zoom: (Float) -> Unit = {}, shoot: (Boolean) -> Boolean = { true }, keep: (Shot) -> Unit = {}, endVoice: () -> Unit = {}, play: suspend (Shot, (Float) -> Unit) -> Unit = { _, _ -> }) =
+    private fun show(s: State, zoom: (Float) -> Unit = {}, shoot: (Boolean) -> Boolean = { true }, keep: (Shot) -> Unit = {}, endVoice: () -> Unit = {}, play: suspend (Shot, Float, (Float) -> Unit) -> Unit = { _, _, _ -> }) =
         rule.setContent { view = androidx.compose.ui.platform.LocalView.current; App(s, null, null, zoom, { _, voice -> shoot(voice) }, { keep(it) }, endVoice, play) }
     private fun change(f: () -> Unit) { rule.runOnUiThread { f(); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications() } }
     private fun snap(name: String) { val b = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888); rule.runOnUiThread { view.draw(android.graphics.Canvas(b)) }; if (dir != null) File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
@@ -94,14 +96,16 @@ class ScreensTest {
     }
 
     @Test fun `a voice can be heard up close, and stops when the Polaroid goes back`() {
-        val s = state(3_600_000, 5 * day); s.voices.add(s.shots[0].id); val heard = ArrayList<Shot>(); var stopped = 0
-        show(s, play = { x, at -> heard.add(x); at(.4f); try { kotlinx.coroutines.awaitCancellation() } finally { stopped++ } })
+        val s = state(3_600_000, 5 * day); s.voices.add(s.shots[0].id); val heard = ArrayList<Shot>(); val starts = ArrayList<Float>(); var stopped = 0
+        s.wave = { Wave(List(WAVES) { i -> abs(sin(i * .21f) * sin(i * .73f + 1)).coerceIn(.04f, 1f) }, 23) }
+        show(s, play = { x, from, at -> heard.add(x); starts.add(from); at(.4f); try { kotlinx.coroutines.awaitCancellation() } finally { stopped++ } })
         rule.mainClock.autoAdvance = false; change { s.gallery = true }; repeat(12) { pass(100); Thread.sleep(60) }; snap("voice-timeline")
         rule.onNode(hasContentDescription("with your voice", substring = true)).performClick(); repeat(10) { pass(100); Thread.sleep(60) }; snap("voice-close")
         rule.onNodeWithContentDescription("Play your voice").performClick(); pass(300); assertEquals(listOf(s.shots[0]), heard); snap("voice-playing")
-        rule.onNodeWithContentDescription("Stop your voice").performClick(); pass(300); assertEquals(1, stopped)
+        rule.onNodeWithContentDescription("Pause your voice").performClick(); pass(300); assertEquals(1, stopped); snap("voice-paused")
         rule.onNodeWithContentDescription("Play your voice").performClick(); pass(300)
-        rule.onNodeWithContentDescription("Close").performClick(); repeat(8) { pass(100) }; assertEquals(2, stopped)
+        assertEquals(listOf(0f, .4f), starts) // it goes on where it was paused
+        rule.onNodeWithContentDescription("Close").performClick(); pass(150); snap("voice-lowering"); repeat(8) { pass(100) }; assertEquals(2, stopped)
         rule.onAllNodes(hasContentDescription("Photo taken", substring = true)).onLast().performClick(); repeat(8) { pass(100) }
         rule.onNodeWithContentDescription("Save to your phone").assertExists(); rule.onNodeWithContentDescription("Play your voice").assertDoesNotExist()
     }

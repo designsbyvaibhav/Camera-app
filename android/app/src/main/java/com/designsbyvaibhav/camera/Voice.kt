@@ -4,6 +4,9 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.MediaCodec
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.os.Build
@@ -11,7 +14,10 @@ import android.os.SystemClock
 import android.util.Log
 import kotlinx.coroutines.*
 import java.io.File
+import java.nio.ByteOrder
 import java.util.concurrent.Executors
+import kotlin.math.max
+import kotlin.math.sqrt
 
 // Where the voices live: next to the photos, in the app's own storage, under the name of their photo.
 // Like photos, a finished voice is never deleted or replaced.
@@ -51,7 +57,7 @@ class Recorder(private val c: Context, private val voices: Voices) {
     }
 
     // How loud it was since the last time this was asked, 0 to 1. Quiet speech should still show, hence the root.
-    fun level() = try { kotlin.math.sqrt((tape?.maxAmplitude ?: 0) / 32767f) } catch (e: RuntimeException) { 0f }
+    fun level() = try { sqrt((tape?.maxAmplitude ?: 0) / 32767f) } catch (e: RuntimeException) { 0f }
 
     // Safe to call at any time. ended gets the photo's id, and whether it has a voice now.
     fun stop(ended: (String, Boolean) -> Unit) = booth.execute {
@@ -65,15 +71,43 @@ class Recorder(private val c: Context, private val voices: Voices) {
     }
 }
 
-// Plays a voice until it ends, is cancelled, or something else (a call, say) needs the sound. at: how far it is, 0 to 1
-suspend fun play(c: Context, file: File, at: (Float) -> Unit) {
+// Plays a voice until it ends, is cancelled, or something else (a call, say) needs the sound.
+// from: where to start; at: how far it is. Both 0 to 1
+suspend fun play(c: Context, file: File, from: Float, at: (Float) -> Unit) {
     val audio = c.getSystemService(AudioManager::class.java); var on = true
     val focus = quietOthers(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT, AudioAttributes.USAGE_MEDIA) { on = false }
     val m = MediaPlayer()
     try {
         m.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
         withContext(Dispatchers.IO) { m.setDataSource(file.path); m.prepare() }
-        audio.requestAudioFocus(focus); m.start()
+        if (from > 0) m.seekTo((from * m.duration).toInt()); audio.requestAudioFocus(focus); m.start()
         while (on && m.isPlaying) { at(m.currentPosition / m.duration.coerceAtLeast(1).toFloat()); delay(40) }
     } finally { m.release(); audio.abandonAudioFocusRequest(focus) }
+}
+
+// A voice as it is drawn on its Polaroid: how loud each part of it is, 0 to 1, and how long it takes
+class Wave(val levels: List<Float>, val seconds: Int)
+const val WAVES = 22
+
+fun waveOf(file: File): Wave? {
+    val from = MediaExtractor(); var codec: MediaCodec? = null
+    try {
+        from.setDataSource(file.path); val f = from.getTrackFormat(0); val long = f.getLong(MediaFormat.KEY_DURATION).coerceAtLeast(1); from.selectTrack(0)
+        val sum = DoubleArray(WAVES); val count = IntArray(WAVES); val info = MediaCodec.BufferInfo(); var fed = false
+        val m = MediaCodec.createDecoderByType(f.getString(MediaFormat.KEY_MIME)!!); codec = m; m.configure(f, null, null, 0); m.start()
+        val until = SystemClock.elapsedRealtime() + 8000
+        while (SystemClock.elapsedRealtime() < until) {
+            if (!fed) m.dequeueInputBuffer(5000).takeIf { it >= 0 }?.let { i ->
+                val n = from.readSampleData(m.getInputBuffer(i)!!, 0)
+                if (n < 0) { fed = true; m.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM) } else { m.queueInputBuffer(i, 0, n, from.sampleTime, 0); from.advance() }
+            }
+            val o = m.dequeueOutputBuffer(info, 5000); if (o < 0) continue
+            val pcm = m.getOutputBuffer(o)!!.order(ByteOrder.nativeOrder()).asShortBuffer(); val at = (info.presentationTimeUs * WAVES / long).toInt().coerceIn(0, WAVES - 1)
+            while (pcm.hasRemaining()) { val v = pcm.get() / 32768.0; sum[at] += v * v; count[at]++ }
+            m.releaseOutputBuffer(o, false)
+            if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
+        }
+        val loud = List(WAVES) { sqrt(sqrt(sum[it] / max(1, count[it]))).toFloat() }; val most = loud.max(); val least = loud.min()
+        return Wave(loud.map { if (most - least > .02f) (it - least) / (most - least) else 0f }, ((long + 500_000) / 1_000_000).toInt())
+    } catch (e: Exception) { Log.e("Voice", "can't draw", e); return null } finally { try { codec?.release() } catch (e: Exception) {}; from.release() }
 }

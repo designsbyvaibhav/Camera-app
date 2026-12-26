@@ -45,6 +45,7 @@ private val lab = Executors.newSingleThreadExecutor()
 class MainActivity : ComponentActivity() {
     private lateinit var s: State; private lateinit var finder: Finder; private lateinit var camera: Camera; private lateinit var feel: Feel
     private lateinit var voices: Voices; private lateinit var recorder: Recorder; private var playing: Job? = null
+    private val waves = HashMap<String, Wave>()
     private var asking = false
     private val ask = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { asking = false; if (allowed()) wake() else s.say(NO_CAMERA, true) }
     private val askVoice = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
@@ -55,6 +56,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(b)
         enableEdgeToEdge(SystemBarStyle.light(0, 0), SystemBarStyle.light(0, 0))
         s = State(Store(filesDir)); feel = Feel(this); voices = Voices(filesDir); recorder = Recorder(applicationContext, voices)
+        s.wave = { id -> waves[id] ?: withContext(Dispatchers.IO) { waveOf(voices.file(id)) }?.also { waves[id] = it } }
         finder = Finder { runOnUiThread { s.live = true } }
         camera = Camera(this, finder) { p -> if (p != null) s.say(p, true) else if (s.stays) s.hush() }
         lab.execute { val all = s.store.all(); val said = voices.all(); runOnUiThread { s.voices.addAll(said.filter { it !in s.voices }); val have = s.shots.map { it.id }.toSet(); s.shots.addAll(all.filter { it.id !in have }) } }
@@ -87,8 +89,8 @@ class MainActivity : ComponentActivity() {
         recorder.start(shot.id) { ok -> if (!ok) runOnUiThread { recording(false); s.say("Your voice couldn’t be recorded, but the photo is taken.") } }
     }
     private fun endVoice() { recording(false); recorder.stop { id, kept -> runOnUiThread { if (kept) { s.voices.add(id); feel.buzz(8) } } } }
-    private suspend fun playOne(x: Shot, at: (Float) -> Unit) = try {
-        playing = currentCoroutineContext().job; play(applicationContext, voices.file(x.id), at)
+    private suspend fun playOne(x: Shot, from: Float, at: (Float) -> Unit) = try {
+        playing = currentCoroutineContext().job; play(applicationContext, voices.file(x.id), from, at)
     } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.e("Voice", "can't play", e); s.say("That voice can’t be played right now. Please try again.") }
 
     // one press and you're done; voice: also record what is said. False when there was nothing to take
@@ -125,7 +127,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun App(s: State, finder: Finder?, feel: Feel?, zoomTo: (Float) -> Unit, shoot: (Size, Boolean) -> Boolean, keep: suspend (Shot) -> Unit, endVoice: () -> Unit, play: suspend (Shot, (Float) -> Unit) -> Unit, startCards: Boolean = false) {
+fun App(s: State, finder: Finder?, feel: Feel?, zoomTo: (Float) -> Unit, shoot: (Size, Boolean) -> Boolean, keep: suspend (Shot) -> Unit, endVoice: () -> Unit, play: suspend (Shot, Float, (Float) -> Unit) -> Unit, startCards: Boolean = false) {
     val ease = remember { CubicBezierEasing(.3f, .9f, .3f, 1f) }
     val p by animateFloatAsState(if (s.gallery) 1f else 0f, tween(SLIDE, easing = ease))
     LaunchedEffect(p >= 1f) { finder?.paused = p >= 1f }

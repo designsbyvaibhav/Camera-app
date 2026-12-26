@@ -132,6 +132,7 @@ An Android app for taking Polaroid-style photos directly in the app. The Polaroi
 - **Name: Polaroid.** It is a registered brand, so a public release would need another name.
 - **Android photos: as sharp as the camera allows, with a little fine grain.** Up to 2160 x 2160, no softening, a weaker glow (after trying it on a phone). The web version keeps its softer look.
 - **Android Polaroids look like REF-009 (26 Dec 2026):** straight corners, warm off-white card, a wide strip at the bottom and a shadow that stays close. The date is handwritten in blue ink with the time smaller below it, on every Polaroid and also on the saved copy. The font is Nothing You Could Do (free, SIL Open Font License). Proportions are in `Settings.kt`. While a photo develops, the ring and time left keep the app's own font.
+- **Player on the Polaroid (Android, 26 Dec 2026):** up close, a Polaroid with a voice note grows a little longer at the bottom and shows a player drawn with the same blue pen as the date: ">" to play, two strokes to pause, one gentle wave that follows how loud the voice is, and the time. The part already played is dark, the rest is light. It replaces the round play key. Pausing keeps the place. The saved copy has no player.
 - **App icon:** a plain white Polaroid frame on red. It stays the same; Android can't show progress on it.
 
 ## Leaning towards

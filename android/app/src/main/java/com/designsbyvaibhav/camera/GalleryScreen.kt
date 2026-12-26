@@ -20,12 +20,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -67,7 +70,7 @@ private val cache = object : LruCache<String, ImageBitmap>(64 * 1024) { override
 
 // p: 0 is lying in the gallery, 1 is up close. zoom: how much bigger it is than the small one
 @Composable
-private fun Print(s: State, shot: Shot, width: Float, modifier: Modifier = Modifier, zoom: Float = 1f, close: () -> Float = { 0f }) {
+private fun Print(s: State, shot: Shot, width: Float, modifier: Modifier = Modifier, zoom: Float = 1f, close: () -> Float = { 0f }, player: (@Composable () -> Unit)? = null) {
     val waiting = shot.id in s.waiting; val big = zoom > 1.3f; val key = shot.id + if (big) "+" else ""
     val image by produceState(cache[key] ?: cache[shot.id], key, waiting) {
         if (!waiting && cache[key] == null) withContext(Dispatchers.IO) {
@@ -80,9 +83,10 @@ private fun Print(s: State, shot: Shot, width: Float, modifier: Modifier = Modif
     var p by remember(shot.id) { mutableFloatStateOf(developed(shot, clock())) }
     LaunchedEffect(shot.id, s.gallery) { while (s.gallery && p < 1f) { p = developed(shot, clock()); delay(if (s.still) 1000 else 100) } }
     val ready = p >= 1f && !waiting; val z = zoom; val pad = width * SIDE; val head = width * HEAD; val pic = width - 2 * pad; val strip = width * STRIP
-    Box(modifier.size((width * z).dp, (width * TALL * z).dp).drawBehind {
-        val c = FRAME_CORNER * z
-        paper(c.dp.toPx())
+    Box(modifier.size((width * z).dp, (width * (if (player != null) TALL + PLAYER else TALL) * z).dp).drawBehind {
+        // it gets longer while it is lifted
+        val long = if (player != null) TALL + PLAYER * close().coerceIn(0f, 1f) else TALL
+        paper((FRAME_CORNER * z).dp.toPx(), Size(size.width, size.width * long))
     }.semantics(mergeDescendants = true) { contentDescription = (if (ready) "Photo taken ${shot.date}, ${shot.time}" else "Photo still developing") + if (shot.id in s.voices) ", with your voice" else "" }) {
         Spacer(Modifier.offset((pad * z).dp, (head * z).dp).size((pic * z).dp).clipToBounds().background(UNDEVELOPED).drawBehind {
             image?.let { drawImage(it, dstSize = IntSize(ceil(size.width).toInt(), ceil(size.height).toInt()), alpha = picture(p), filterQuality = FilterQuality.High) }
@@ -102,6 +106,52 @@ private fun Print(s: State, shot: Shot, width: Float, modifier: Modifier = Modif
                 line(shot.date, DATE_SIZE, 0f, DATE_AT); line(shot.time, TIME_SIZE, TIME_SPACE, TIME_AT)
             }
         }
+        player?.invoke()
+    }
+}
+
+// The voice, drawn on the Polaroid with the same pen: play, one line for the sound, and the time
+@Composable
+private fun Player(s: State, x: Shot, w: Float, going: Boolean, close: () -> Float, play: suspend (Shot, Float, (Float) -> Unit) -> Unit) {
+    var at by remember { mutableFloatStateOf(0f) }; var job by remember { mutableStateOf<Job?>(null) }; val scope = rememberCoroutineScope(); val on = job != null
+    val wave by produceState<Wave?>(null) { value = s.wave(x.id) }
+    LaunchedEffect(going) { if (going) job?.cancel() }
+    fun press() {
+        val now = job
+        if (now != null) now.cancel() else if (!going) job = scope.launch { try { play(x, at) { at = it }; at = 0f } finally { job = null } }
+    }
+    // a voice that can't be read yet gets a calm line
+    val levels = wave?.levels ?: List(WAVES) { .25f }
+    Row(Modifier.offset((w * SIDE).dp, (w * (PLAYER_AT - .07f)).dp).size((w * (1 - 2 * SIDE)).dp, (w * .14f).dp).graphicsLayer { alpha = ((close() - .55f) / .45f).coerceIn(0f, 1f) }
+        .clickable(null, null, role = Role.Button) { press() }.semantics { contentDescription = if (on) "Pause your voice" else "Play your voice" }, verticalAlignment = Alignment.CenterVertically) {
+        Spacer(Modifier.size((w * .052f).dp).drawWithCache {
+            val k = size.width / 24; val m = Matrix().apply { scale(k, k) }
+            val lines = (if (on) PAUSE else PLAY).map { ink(PathParser().parsePathString(it).toPath().apply { transform(m) }, w.dp.toPx() * PEN_WIDTH) }
+            onDrawBehind { for (l in lines) drawPath(l, PEN) }
+        })
+        Spacer(Modifier.padding(start = (w * .04f).dp, end = (w * .03f).dp).weight(1f).height((w * SWING).dp).drawWithCache {
+            val line = ink(scribble(levels, size, x.id.hashCode()), w.dp.toPx() * PEN_WIDTH)
+            onDrawBehind {
+                val to = size.width * at; val far = size.width
+                if (at <= 0f) drawPath(line, PEN) else {
+                    clipRect(-far, -far, to, 2 * far) { drawPath(line, PEN) }
+                    clipRect(to, -far, size.width + far, 2 * far) { drawPath(line, PEN.copy(alpha = .32f)) }
+                }
+            }
+        })
+        val sec = (wave?.seconds ?: 0).let { if (at > 0) (it * at).toInt() else it }
+        BasicText(if (wave == null) "" else "%d:%02d".format(sec / 60, sec % 60), Modifier.width((w * .1f).dp).clearAndSetSemantics {}, style = style(w * TIME_SIZE * .9f, PEN).copy(letterSpacing = TIME_SPACE.em, fontFamily = HAND, fontWeight = FontWeight.Normal, textAlign = TextAlign.End), maxLines = 1, softWrap = false)
+    }
+}
+// One pen line that goes up and down with the sound, without lifting the pen. It leans like the letters
+// and is never quite even; the same voice always gets the same line.
+private fun scribble(levels: List<Float>, size: Size, seed: Int) = Path().apply {
+    val r = kotlin.random.Random(seed); val step = size.width / (levels.size + 1); val mid = size.height / 2; moveTo(0f, mid); var x0 = 0f; var y0 = mid
+    fun lean(x: Float, y: Float) = x - (y - mid) * .27f
+    for (i in 0..levels.size) {
+        val last = i == levels.size; val x = step * (i + 1) + if (last) 0f else step * (r.nextFloat() - .5f) * .3f
+        val y = if (last) mid else mid + (if (i % 2 == 0) -1 else 1) * size.height / 2 * (.35f + .65f * levels[i]) * (.82f + .18f * r.nextFloat())
+        val h = (x - x0) * .42f; cubicTo(lean(x0 + h, y0), y0, lean(x - h, y), y, lean(x, y), y); x0 = x; y0 = y
     }
 }
 
@@ -115,7 +165,7 @@ private fun Lying.place(): Place? {
 }
 
 @Composable
-fun GalleryScreen(s: State, keep: suspend (Shot) -> Unit, play: suspend (Shot, (Float) -> Unit) -> Unit, back: () -> Unit, startCards: Boolean = false) {
+fun GalleryScreen(s: State, keep: suspend (Shot) -> Unit, play: suspend (Shot, Float, (Float) -> Unit) -> Unit, back: () -> Unit, startCards: Boolean = false) {
     var cards by remember { mutableStateOf(startCards) }
     var up by remember { mutableStateOf<Shot?>(null) }; val lift = remember { Animatable(0f) }; val scope = rememberCoroutineScope()
     val lying = remember { HashMap<String, Lying>() }; val time = rememberLazyListState(); val card = rememberLazyListState()
@@ -193,7 +243,7 @@ fun GalleryScreen(s: State, keep: suspend (Shot) -> Unit, play: suspend (Shot, (
 
         val x = up; val l = x?.let { lying[it.id] }
         if (x != null && l != null) {
-            val h = l.width * TALL
+            val voice = x.id in s.voices; val h = l.width * if (voice) TALL + PLAYER else TALL
             val zoom = min(min(WIDEST, W - 36) / l.width, (H.value - 28 - top.value - 112 - bottom.value) / h)
             val density = LocalDensity.current.density
             Box(Modifier.fillMaxSize().drawBehind { drawRect(VEIL, alpha = lift.value.coerceIn(0f, 1f)) }.clickable(null, null) { lower() }.clearAndSetSemantics {})
@@ -202,9 +252,12 @@ fun GalleryScreen(s: State, keep: suspend (Shot) -> Unit, play: suspend (Shot, (
                 Box(Modifier.onGloballyPositioned { middle = it.localToRoot(Offset(it.size.width / 2f, it.size.height / 2f)) }) {
                     Print(s, x, l.width, Modifier.graphicsLayer {
                         val t = lift.value; val o = l.place(); if (o == null) { alpha = t; return@graphicsLayer }
-                        translationX = (o.x - middle.x) * (1 - t); translationY = (o.y - middle.y) * (1 - t); rotationZ = o.turn * (1 - t)
-                        val k = o.scale / (l.width * zoom * density); scaleX = k + (1 - k) * t; scaleY = scaleX
-                    }.clickable(null, null) { lower() }, zoom, { lift.value })
+                        val k = o.scale / (l.width * zoom * density)
+                        // the small one has no player, so its middle lies higher
+                        val up = if (voice) l.width * zoom * density * PLAYER / 2 * k else 0f; val a = Math.toRadians(o.turn.toDouble())
+                        translationX = (o.x - middle.x - up * sin(a).toFloat()) * (1 - t); translationY = (o.y - middle.y + up * cos(a).toFloat()) * (1 - t); rotationZ = o.turn * (1 - t)
+                        scaleX = k + (1 - k) * t; scaleY = scaleX
+                    }.clickable(null, null) { lower() }, zoom, { lift.value }, if (voice) { { Player(s, x, l.width * zoom, going, { lift.value }, play) } } else null)
                 }
             }
             var now by remember { mutableLongStateOf(clock()) }
@@ -212,18 +265,6 @@ fun GalleryScreen(s: State, keep: suspend (Shot) -> Unit, play: suspend (Shot, (
             val ready = developed(x, now) >= 1f && x.id !in s.waiting
             var saving by remember { mutableStateOf(false) }
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 24.dp + bottom).graphicsLayer { compositingStrategy = CompositingStrategy.ModulateAlpha; alpha = lift.value.coerceIn(0f, 1f) }) {
-                if (x.id in s.voices) {
-                    var at by remember { mutableFloatStateOf(0f) }; var job by remember { mutableStateOf<Job?>(null) }; val here = rememberCoroutineScope()
-                    LaunchedEffect(going) { if (going) job?.cancel() }
-                    val on = job != null
-                    Pressable(if (on) "Stop your voice" else "Play your voice", Modifier.size(62.dp).align(Alignment.CenterStart), {
-                        floating(size.width / 2); pressed(it, size.width / 2)
-                        if (on) { val w = 2.5f.dp.toPx(); val i = 5.dp.toPx(); drawArc(INK, -90f, 360 * at, false, Offset(i, i), Size(size.width - 2 * i, size.height - 2 * i), style = Stroke(w, cap = StrokeCap.Round)) }
-                    }, {
-                        val now = job
-                        if (now != null) now.cancel() else if (!going) { at = 0f; job = here.launch { try { play(x) { at = it } } finally { job = null } } }
-                    }) { Icon(24.dp, Color(0xFF6C6C74), 1.7f, *(if (on) Icons.stop else Icons.play)) }
-                }
                 val round: DrawScope.(Float) -> Unit = { floating(size.width / 2); pressed(it, size.width / 2) }
                 Pressable("Close", Modifier.size(62.dp).align(Alignment.Center), round, ::lower) { Icon(24.dp, Color(0xFF6C6C74), 1.7f, *Icons.close) }
                 Pressable("Save to your phone", Modifier.size(62.dp).align(Alignment.CenterEnd), round, {

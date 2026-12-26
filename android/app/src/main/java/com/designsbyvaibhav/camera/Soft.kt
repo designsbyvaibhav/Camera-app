@@ -134,10 +134,27 @@ fun DrawScope.key(corner: Float) {
     shadow(6f, 8f, 15f, 0f, Color(0x4D9A9EAE), corner); shadow(-5f, -6f, 13f, 1f, Color(0xD9FFFFFF), corner)
     drawPath(path(Rect(Offset.Zero, size), corner), CLAY); shallow(corner)
 }
+// A line as the pen of the handwriting draws it: thin going up, heavier coming down, fading at both ends.
+// line: a single stroke. weight: how thick it is on average, in pixels
+fun ink(line: Path, weight: Float): Path {
+    val m = PathMeasure().apply { setPath(line, false) }; val long = m.length; val n = max(2, (long / 1.5f).toInt())
+    val one = ArrayList<Offset>(n + 1); val other = ArrayList<Offset>(n + 1); var press = -1f
+    for (i in 0..n) {
+        val d = long * i / n; val p = m.getPosition(d); val t = m.getTangent(d); if (p == Offset.Unspecified || t == Offset.Unspecified) continue
+        val now = .7f + .75f * (t.y * .5f + .5f); press = if (press < 0) now else press + (now - press) * .12f
+        val w = weight / 2 * press * (.3f + .7f * min(1f, min(d, long - d) / (weight * 5)))
+        one.add(Offset(p.x - t.y * w, p.y + t.x * w)); other.add(Offset(p.x + t.y * w, p.y - t.x * w))
+    }
+    return Path().apply { (one + other.asReversed()).forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }; close() }
+}
+// The keys of the player, on a 24 by 24 grid, leaning like the letters. Corners overshoot, as they do in a quick hand.
+val PLAY = listOf("M7.5 3.5C11 6.2 15 8.8 19.5 11.3C14.5 14.3 9.5 17.3 4 20.5")
+val PAUSE = listOf("M9.5 4C8.5 9.3 7.2 14.7 5.5 20.3", "M18 3.5C17 8.8 15.7 14.2 14 19.8")
+
 // the card of a Polaroid: thin, so its shadow stays close
-fun DrawScope.paper(corner: Float) {
-    shadow(0f, 10f, 20f, -8f, Color(0x332A2A3A), corner); shadow(0f, 1.5f, 3.5f, 0f, Color(0x472A2A3A), corner)
-    drawRoundRect(PAPER, cornerRadius = CornerRadius(corner))
+fun DrawScope.paper(corner: Float, card: Size = size) {
+    val at = Rect(Offset.Zero, card); shadow(0f, 10f, 20f, -8f, Color(0x332A2A3A), corner, at); shadow(0f, 1.5f, 3.5f, 0f, Color(0x472A2A3A), corner, at)
+    drawRoundRect(PAPER, size = card, cornerRadius = CornerRadius(corner))
 }
 // the keys that float over the photos
 fun DrawScope.floating(corner: Float) {
@@ -164,7 +181,6 @@ object Icons {
     val time = arrayOf("M5 3v18", "M9.7 3.44l7.96-.84.73 6.96-7.96.84z", "M11.88 13.6l7.96.84-.73 6.96-7.96-.84z")
     val cards = arrayOf("M5 4h14a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-1.5 1.5h-14a1.5 1.5 0 0 1-1.5-1.5v-4a1.5 1.5 0 0 1 1.5-1.5z", "M5 14h14a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-1.5 1.5h-14a1.5 1.5 0 0 1-1.5-1.5v-4a1.5 1.5 0 0 1 1.5-1.5z", "M9 4v7M9 14v7")
     val voice = arrayOf("M4 10.5v3M8 7.5v9M12 4.5v15M16 8.5v7M20 10.5v3")
-    val play = arrayOf("M8.5 5.5v13l10.5-6.5z"); val stop = arrayOf("M7.5 7.5h9v9h-9z")
     val close = arrayOf("M6 6l12 12M18 6L6 18")
     val save = arrayOf("M12 4v11M7.5 10.8l4.5 4.5 4.5-4.5M4.5 16.5v2a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2")
 }

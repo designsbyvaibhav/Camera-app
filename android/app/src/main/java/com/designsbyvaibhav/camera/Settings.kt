@@ -56,6 +56,10 @@ const val SIDE = .072f; const val HEAD = .092f; const val STRIP = .31f // the wh
 const val TALL = HEAD + 1 - 2 * SIDE + STRIP
 const val DATE_SIZE = .06f; const val TIME_SIZE = .05f; const val TIME_SPACE = .07f // spaced, or the thin colon gets lost
 const val DATE_AT = .4f; const val TIME_AT = .66f // how far down the strip
+const val PLAYER = .13f // up close, a Polaroid with a voice is this much longer, for the player
+const val PLAYER_AT = TALL + .015f // the middle of the player, from the top
+const val SWING = .012f // from the top of the wave to the bottom: a gentle one
+const val PEN_WIDTH = .0031f // the lines of the player, as heavy as those of the date
 const val FRAME_CORNER = .8f // cut straight
 
 const val WIDEST = 620f // the widest a Polaroid gets up close

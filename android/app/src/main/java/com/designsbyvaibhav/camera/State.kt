@@ -11,6 +11,7 @@ class State(val store: Store) {
     val shots = mutableStateListOf<Shot>() // newest first
     val waiting = mutableStateListOf<String>() // ids of photos that are not in storage yet
     val voices = mutableStateListOf<String>() // ids of photos with a voice
+    var wave: suspend (String) -> Wave? = { null } // what the voice with a photo looks like
     var recording by mutableStateOf(false)
     var seconds by mutableIntStateOf(0) // how long it has been recording
     var beats by mutableIntStateOf(0) // how many levels there have been
