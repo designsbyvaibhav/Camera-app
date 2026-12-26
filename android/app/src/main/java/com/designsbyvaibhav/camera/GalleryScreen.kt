@@ -124,6 +124,31 @@ private class Playing(val x: Shot, val scope: CoroutineScope, val play: suspend 
     fun press() { if (on) pause() else job = scope.launch { try { play(x, at) { at = it }; at = 0f } finally { job = null } } }
 }
 
+@Composable
+fun Round(what: String, modifier: Modifier, onClick: () -> Unit, content: @Composable BoxScope.() -> Unit) = Pressable(what, modifier.size(62.dp), { floating(size.width / 2); pressed(it, size.width / 2) }, onClick, content)
+@Composable
+private fun PlayKey(playing: Playing, modifier: Modifier, press: () -> Unit) = Pressable(if (playing.on) "Pause your voice" else "Play your voice", modifier.size(62.dp), {
+    floating(size.width / 2); pressed(it, size.width / 2)
+    if (playing.at > 0) { val i = 5.dp.toPx(); drawArc(PEN, -90f, 360 * playing.at, false, Offset(i, i), Size(size.width - 2 * i, size.height - 2 * i), style = Stroke(2.5f.dp.toPx(), cap = StrokeCap.Round)) }
+}, press) { Icon(24.dp, Color(0xFF6C6C74), 1.7f, *(if (playing.on) Icons.pause else Icons.play)) }
+
+// What to save of a photo with a voice. Without one there is nothing to choose: a poster needs words.
+@Composable
+private fun Choice(s: State, x: Shot, modifier: Modifier, polaroid: () -> Unit, poster: () -> Unit) {
+    var shown by remember { mutableStateOf(false) }; val a by animateFloatAsState(if (shown) 1f else 0f, tween(if (s.still) 0 else 180)); LaunchedEffect(Unit) { shown = true }
+    Row(modifier.graphicsLayer { alpha = a; scaleX = .92f + .08f * a; scaleY = scaleX; transformOrigin = TransformOrigin(.88f, 1f); compositingStrategy = CompositingStrategy.ModulateAlpha }.drawBehind {
+        val c = 26.dp.toPx(); shadow(0f, 18f, 40f, -8f, Color(0x6B3C405A), c); shadow(0f, 2f, 6f, 0f, Color(0x293C405A), c)
+        drawRoundRect(Brush.verticalGradient(listOf(Color(0xFFFBFBFD), Color(0xFFE9EAF0))), cornerRadius = CornerRadius(c))
+    }.clickable(null, null) {}.padding(8.dp)) {
+        @Composable fun one(what: String, says: String, pick: () -> Unit, look: @Composable () -> Unit) = Column(Modifier.clickable(null, null, role = Role.Button, onClick = pick).clearAndSetSemantics { contentDescription = says; role = Role.Button; onClick { pick(); true } }.padding(14.dp, 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.height(132.dp), Alignment.Center) { look() }
+            BasicText(what, Modifier.padding(top = 12.dp), style = style(17f, INK))
+        }
+        one("Polaroid", "Save the Polaroid", polaroid) { Print(s, x, 92f) }
+        one("A4 poster", "Make an A4 poster", poster) { Sheet(posterOf(s, x, "Your voice, in your own words.", 300), Modifier.size(92.dp, 130.dp)) }
+    }
+}
+
 // The voice, drawn on the Polaroid with the same pen: play, one line for the sound, and the time
 @Composable
 private fun Player(s: State, playing: Playing, w: Float, close: () -> Float, speaks: Boolean, press: () -> Unit) {
@@ -238,7 +263,8 @@ fun GalleryScreen(s: State, keep: suspend (Shot) -> Unit, play: suspend (Shot, F
         if (s.shots.isNotEmpty()) {
             val first by remember(list) { derivedStateOf { val i = list.layoutInfo; i.visibleItemsInfo.lastOrNull { it.offset < 52 * i.viewportSize.width / W }?.index ?: 0 } }
             Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to Color(0xFFF5F5F7), .62f to Color(0xFFF5F5F7), 1f to Color(0x00F5F5F7))).padding(top = 28.dp + top, bottom = 26.dp), Alignment.Center) {
-                BasicText((if (cards) s.shots.getOrNull(first) else days.getOrNull(first)?.first()?.value)?.whenTaken?.format(monthly) ?: "", Modifier.semantics { heading() }, style = style(21f, INK, true, 1.1f))
+                val month by animateFloatAsState(if (s.message != null && !s.stays) 0f else 1f, tween(200)) // it makes room for a message
+                BasicText((if (cards) s.shots.getOrNull(first) else days.getOrNull(first)?.first()?.value)?.whenTaken?.format(monthly) ?: "", Modifier.graphicsLayer { alpha = month }.semantics { heading() }, style = style(21f, INK, true, 1.1f))
             }
         }
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 24.dp + bottom), Arrangement.SpaceBetween) {
@@ -280,19 +306,22 @@ fun GalleryScreen(s: State, keep: suspend (Shot) -> Unit, play: suspend (Shot, F
             var now by remember { mutableLongStateOf(clock()) }
             LaunchedEffect(x) { while (developed(x, now) < 1f) { delay(500); now = clock() } }
             val ready = developed(x, now) >= 1f && x.id !in s.waiting
-            var saving by remember { mutableStateOf(false) }
+            var saving by remember { mutableStateOf(false) }; var choosing by remember { mutableStateOf(false) }; var making by remember { mutableStateOf(false) }
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 24.dp + bottom).graphicsLayer { compositingStrategy = CompositingStrategy.ModulateAlpha; alpha = lift.value.coerceIn(0f, 1f) }) {
-                val round: DrawScope.(Float) -> Unit = { floating(size.width / 2); pressed(it, size.width / 2) }
-                if (spoken) Pressable(if (playing.on) "Pause your voice" else "Play your voice", Modifier.size(62.dp).align(Alignment.CenterStart), {
-                    round(it)
-                    if (playing.at > 0) { val i = 5.dp.toPx(); drawArc(PEN, -90f, 360 * playing.at, false, Offset(i, i), Size(size.width - 2 * i, size.height - 2 * i), style = Stroke(2.5f.dp.toPx(), cap = StrokeCap.Round)) }
-                }, press) { Icon(24.dp, Color(0xFF6C6C74), 1.7f, *(if (playing.on) Icons.pause else Icons.play)) }
-                Pressable("Close", Modifier.size(62.dp).align(Alignment.Center), round, ::lower) { Icon(24.dp, Color(0xFF6C6C74), 1.7f, *Icons.close) }
-                Pressable("Save to your phone", Modifier.size(62.dp).align(Alignment.CenterEnd), round, {
-                    if (!ready) s.say("Still developing. You can save it when it’s ready.")
+                if (spoken) PlayKey(playing, Modifier.align(Alignment.CenterStart), press)
+                Round("Close", Modifier.align(Alignment.Center), ::lower) { Icon(24.dp, Color(0xFF6C6C74), 1.7f, *Icons.close) }
+                Round("Save to your phone", Modifier.align(Alignment.CenterEnd), {
+                    if (!ready) s.say("Still developing…")
+                    else if (spoken) choosing = !choosing
                     else if (!saving) { saving = true; scope.launch { keep(x); saving = false } }
                 }) { Icon(24.dp, Color(0xFF6C6C74).copy(alpha = if (ready) 1f else .35f), 1.7f, *Icons.save) }
             }
+            BackHandler(choosing) { choosing = false }
+            if (choosing) {
+                Box(Modifier.fillMaxSize().clickable(null, null) { choosing = false }.clearAndSetSemantics {})
+                Choice(s, x, Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 100.dp + bottom), { choosing = false; if (!saving) { saving = true; scope.launch { keep(x); saving = false } } }) { choosing = false; playing.pause(); making = true }
+            }
+            if (making) PosterScreen(s, x, { PlayKey(playing, it, press) }) { playing.pause(); making = false }
         }
     }
 }

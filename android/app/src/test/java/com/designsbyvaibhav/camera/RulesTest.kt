@@ -48,6 +48,30 @@ class RulesTest {
         assertEquals(setOf("add", "all", "file"), can)
     }
 
+    @Test fun `a poster is an A4 sheet at 300 dots per inch, and long words still fit`() {
+        val face = RuntimeEnvironment.getApplication().resources.getFont(R.font.handwriting); val ten = "We drove out to the lighthouse and it was closed, of course. But this old man let us in through the side gate. The wind was so loud. I want to remember how the air tasted."
+        val src = System.getProperty("shots")?.let { File(it, "in0.png") }?.takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) } ?: Bitmap.createBitmap(grey, 1080, 1080, Bitmap.Config.ARGB_8888)
+        for ((name, words) in listOf("short" to "Hello, sea!", "ten" to ten, "most" to (ten + " " + ten + " " + ten).take(WORDS_MOST))) {
+            assertTrue(name, wordsTall(words, face) <= 1f)
+            val p = poster(src, "26 December 2026", "7:12 pm", words, face); assertEquals(2480, p.width); assertTrue(abs(p.height - 3508) <= 1); val f = printable(p)
+            System.getProperty("shots")?.let { File(it, "poster-$name.jpg").writeBytes(f) }
+            assertEquals("JFIF", String(f, 6, 4)); assertEquals(listOf(1, 1, 44, 1, 44), f.slice(13..17).map { it.toInt() }) // 300 = 1 * 256 + 44
+            assertEquals(2480, BitmapFactory.decodeByteArray(f, 0, f.size).width)
+        }
+    }
+
+    @Test fun `words are remembered next to their voice, and are no voice themselves`() {
+        val v = Voices(root()); v.file("a").writeText("sound"); assertNull(v.words("a")); v.write("a", "One"); v.write("a", "Two"); assertEquals("Two", v.words("a")); assertEquals(listOf("a"), v.all()); assertEquals("sound", v.file("a").readText())
+    }
+
+    @Test fun `speech is made ready to be written down`() {
+        assertEquals("So we went. It was closed.", tidy(listOf(" so we went. ", "It was  closed"))); assertNull(tidy(listOf(" "))); assertEquals("Really?", tidy(listOf("really?")))
+        val india = java.util.Locale("en", "IN"); assertEquals("en-IN", english(listOf("de-DE", "en-US", "en-IN"), india)); assertEquals("en-US", english(listOf("en-GB", "en-US"), india)); assertNull(english(listOf("hi-IN"), india))
+        val s = slower(ShortArray(88_200) { (3000 * kotlin.math.sin(it / 2 * 2 * Math.PI * 440 / 44_100)).toInt().toShort() }, 2, 44_100) // one second of a quiet tone, in stereo
+        assertEquals(16_000, s.size); assertTrue(s.max() in 20_000..29_100); assertEquals(880, (1 until s.size).count { (s[it] >= 0) != (s[it - 1] >= 0) }, 4)
+    }
+    private fun assertEquals(a: Int, b: Int, off: Int) = assertTrue("$b", abs(a - b) <= off)
+
     @Test fun `what is bright is what is saved, on every screen`() {
         for ((W, H) in listOf(346f to 610f, 1000f to 1900f, 700f to 700f, 1200f to 800f)) for (z in listOf(1f, 2f)) {
             val all = seen(1080f, 1440f, W, H, z); val q = square(W, H); val s = shot(1080f, 1440f, W, H, z); val k = W / all.w

@@ -47,7 +47,7 @@ const val ZOOM_REPEAT = 340L
 const val SWIPE_CONFIRM = 44f
 const val SWIPE_SETTLE = 220
 const val NAME_SHOWS = 1100L
-const val TOAST_SHOWS = 4200L
+const val NOTE_SHOWS = 2800L // how long a message stays once it is written
 const val SLIDE = 550 // between camera and gallery
 const val LIFT_UP = 460
 const val LIFT_DOWN = 360
@@ -70,6 +70,8 @@ val TILTS = floatArrayOf(-1.5f, 2.5f, .8f, -3f, 2f, -1f, 3f); val DROPS = floatA
 
 val INK = Color(0xFF2A2A2F)
 val MUTE = Color(0xFF6F6F78)
+val RED = Color(0xFFC3272E); val RED_LIT = Color(0xFFFF7468) // the ink of messages, on light and on dark
+val PEN_LIT = Color(0xFFA9BCFF)
 val PAPER = Color(0xFFF7F6F3)
 val PEN = Color(0xFF23408F) // the handwriting on a Polaroid
 val HOT = Color(0xFFD5342A)

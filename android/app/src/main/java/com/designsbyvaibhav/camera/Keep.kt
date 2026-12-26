@@ -42,7 +42,11 @@ fun framed(picture: Bitmap, date: String, time: String, face: Typeface): Bitmap 
     return out
 }
 
-// The only way a photo gets into the phone's gallery: when someone presses save on it.
+// These two are the only way a photo gets into the phone's gallery: when someone presses save on it.
+fun keepPoster(c: Context, s: Shot, date: String, time: String, words: String) {
+    val b = BitmapFactory.decodeFile(Store(c.filesDir).file(s).path); val f = printable(poster(b, date, time, words, c.resources.getFont(R.font.handwriting)))
+    put(c, "polaroid-poster-${s.id}.jpg", s.t) { it.write(f) }
+}
 fun keep(c: Context, s: Shot, date: String, time: String) {
     val b = BitmapFactory.decodeFile(Store(c.filesDir).file(s).path)
     val f = framed(b, date, time, c.resources.getFont(R.font.handwriting))

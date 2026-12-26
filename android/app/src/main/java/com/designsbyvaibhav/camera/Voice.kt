@@ -15,6 +15,7 @@ import android.util.Log
 import kotlinx.coroutines.*
 import java.io.File
 import java.nio.ByteOrder
+import java.nio.ShortBuffer
 import java.util.concurrent.Executors
 import kotlin.math.max
 import kotlin.math.sqrt
@@ -24,6 +25,8 @@ import kotlin.math.sqrt
 class Voices(root: File) {
     private val dir = File(root, "voices").apply { mkdirs() }
     fun file(id: String) = File(dir, "$id.m4a")
+    fun words(id: String) = File(dir, "$id.txt").takeIf { it.exists() }?.readText()?.ifBlank { null } // what was said, as it was last corrected
+    fun write(id: String, words: String) { val new = File(dir, "$id.words"); new.writeText(words); check(new.renameTo(File(dir, "$id.txt"))) }
     fun part(id: String) = File(dir, "$id.part") // still being recorded
     fun all(): List<String> = (dir.list() ?: emptyArray()).filter { it.endsWith(".m4a") }.map { it.removeSuffix(".m4a") }
 }
@@ -89,11 +92,11 @@ suspend fun play(c: Context, file: File, from: Float, at: (Float) -> Unit) {
 class Wave(val levels: List<Float>, val seconds: Int)
 const val WAVES = 22
 
-fun waveOf(file: File): Wave? {
+// Unpacks a voice, piece by piece: the sound, when it is (in millionths of a second), and what kind of sound it is. Gives how long it takes.
+fun decode(file: File, each: (ShortBuffer, Long, MediaFormat) -> Unit): Long {
     val from = MediaExtractor(); var codec: MediaCodec? = null
     try {
-        from.setDataSource(file.path); val f = from.getTrackFormat(0); val long = f.getLong(MediaFormat.KEY_DURATION).coerceAtLeast(1); from.selectTrack(0)
-        val sum = DoubleArray(WAVES); val count = IntArray(WAVES); val info = MediaCodec.BufferInfo(); var fed = false
+        from.setDataSource(file.path); val f = from.getTrackFormat(0); from.selectTrack(0); val info = MediaCodec.BufferInfo(); var fed = false
         val m = MediaCodec.createDecoderByType(f.getString(MediaFormat.KEY_MIME)!!); codec = m; m.configure(f, null, null, 0); m.start()
         val until = SystemClock.elapsedRealtime() + 8000
         while (SystemClock.elapsedRealtime() < until) {
@@ -102,12 +105,19 @@ fun waveOf(file: File): Wave? {
                 if (n < 0) { fed = true; m.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM) } else { m.queueInputBuffer(i, 0, n, from.sampleTime, 0); from.advance() }
             }
             val o = m.dequeueOutputBuffer(info, 5000); if (o < 0) continue
-            val pcm = m.getOutputBuffer(o)!!.order(ByteOrder.nativeOrder()).asShortBuffer(); val at = (info.presentationTimeUs * WAVES / long).toInt().coerceIn(0, WAVES - 1)
-            while (pcm.hasRemaining()) { val v = pcm.get() / 32768.0; sum[at] += v * v; count[at]++ }
+            if (info.size > 0) each(m.getOutputBuffer(o)!!.order(ByteOrder.nativeOrder()).asShortBuffer(), info.presentationTimeUs, m.outputFormat)
             m.releaseOutputBuffer(o, false)
             if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
         }
-        val loud = List(WAVES) { sqrt(sqrt(sum[it] / max(1, count[it]))).toFloat() }; val most = loud.max(); val least = loud.min()
-        return Wave(loud.map { if (most - least > .02f) (it - least) / (most - least) else 0f }, ((long + 500_000) / 1_000_000).toInt())
-    } catch (e: Exception) { Log.e("Voice", "can't draw", e); return null } finally { try { codec?.release() } catch (e: Exception) {}; from.release() }
+        return f.getLong(MediaFormat.KEY_DURATION).coerceAtLeast(1)
+    } finally { try { codec?.release() } catch (e: Exception) {}; from.release() }
 }
+
+fun waveOf(file: File): Wave? = try {
+    val pieces = ArrayList<Triple<Long, Double, Int>>()
+    val long = decode(file) { pcm, at, _ -> var sum = 0.0; val n = pcm.remaining(); while (pcm.hasRemaining()) { val v = pcm.get() / 32768.0; sum += v * v }; pieces.add(Triple(at, sum, n)) }
+    val sum = DoubleArray(WAVES); val count = IntArray(WAVES)
+    for ((t, v, n) in pieces) { val at = (t * WAVES / long).toInt().coerceIn(0, WAVES - 1); sum[at] += v; count[at] += n }
+    val loud = List(WAVES) { sqrt(sqrt(sum[it] / max(1, count[it]))).toFloat() }; val most = loud.max(); val least = loud.min()
+    Wave(loud.map { if (most - least > .02f) (it - least) / (most - least) else 0f }, ((long + 500_000) / 1_000_000).toInt())
+} catch (e: Exception) { Log.e("Voice", "can't draw", e); null }

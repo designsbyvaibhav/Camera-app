@@ -12,6 +12,9 @@ class State(val store: Store) {
     val waiting = mutableStateListOf<String>() // ids of photos that are not in storage yet
     val voices = mutableStateListOf<String>() // ids of photos with a voice
     var wave: suspend (String) -> Wave? = { null } // what the voice with a photo looks like
+    var hear: suspend (String) -> Heard = { Heard(null) } // what the voice with a photo says
+    var write: (String, String) -> Unit = { _, _ -> } // remembers those words, once corrected
+    var keepPoster: suspend (Shot, String) -> Unit = { _, _ -> } // saves a poster with them to the phone
     var recording by mutableStateOf(false)
     var seconds by mutableIntStateOf(0) // how long it has been recording
     val left get() = VOICE_MOST - seconds // what the shutter shows: it counts down
@@ -22,10 +25,11 @@ class State(val store: Store) {
     var live by mutableStateOf(false)
     var message by mutableStateOf<String?>(null)
     var stays by mutableStateOf(false) // a message about the camera stays until it is solved
+    var glad by mutableStateOf(false) // good news is written in blue, the rest in red
     var said by mutableIntStateOf(0)
     var still by mutableStateOf(false) // the phone is set to skip animations
 
     fun hear(level: Float) { levels.add(level); if (levels.size > 200) levels.removeAt(0); beats++ }
-    fun say(what: String, stay: Boolean = false) { message = what; stays = stay; said++ }
+    fun say(what: String, stay: Boolean = false, glad: Boolean = false) { message = what; stays = stay; this.glad = glad; said++ }
     fun hush() { message = null }
 }

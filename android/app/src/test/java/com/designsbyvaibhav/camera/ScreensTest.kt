@@ -112,12 +112,58 @@ class ScreensTest {
         change { s.gallery = false }; settle(); assertTrue(now.isEmpty()) // nothing plays on over the camera
     }
 
+    @Test fun `a photo with a voice can be saved as a poster, with words that can be put right`() {
+        val s = state(9 * 60_000L, 3 * 3_600_000L); s.voices.add(s.shots[0].id); val kept = ArrayList<Shot>(); val posters = ArrayList<String>(); val written = ArrayList<String>()
+        s.wave = { Wave(List(WAVES) { i -> abs(sin(i * .21f) * sin(i * .73f + 1)).coerceIn(.04f, 1f) }, 9) }
+        val ear = kotlinx.coroutines.CompletableDeferred<Heard>(); s.hear = { ear.await() }; s.keepPoster = { _, w -> posters.add(w) }; s.write = { _, w -> written.add(w) }
+        show(s, keep = { kept.add(it) }); fun settle(n: Int = 8) { repeat(n) { change {}; pass(100); Thread.sleep(60) } }
+        fun tap(what: String) { rule.onNodeWithContentDescription(what).performClick(); settle() }
+        rule.mainClock.autoAdvance = false; change { s.gallery = true }; settle(10)
+        rule.onNode(hasContentDescription("with your voice", substring = true)).performClick(); settle(10)
+        tap("Save to your phone"); settle(); snap("choice"); assertTrue(kept.isEmpty()); tap("Save the Polaroid"); assertEquals(1, kept.size); rule.onNodeWithContentDescription("Make an A4 poster").assertDoesNotExist()
+        tap("Save to your phone"); tap("Make an A4 poster"); snap("poster-wait"); tap("Save the poster"); assertTrue(posters.isEmpty()) // nothing to save yet
+        s.hush(); ear.complete(Heard("The lighthouse was closed, but we climbed the fence and had the whole sea to our selves.")); settle(12); snap("poster-ready")
+        rule.onNodeWithContentDescription("What you said").performTextReplacement("The lighthouse was closed, but we climbed the fence and had the whole sea to ourselves."); settle(); snap("poster-edited")
+        tap("Save the poster"); assertEquals(listOf("The lighthouse was closed, but we climbed the fence and had the whole sea to ourselves."), posters)
+        rule.onAllNodesWithContentDescription("Close").onLast().performClick(); settle(); assertEquals(posters, written); rule.onNodeWithContentDescription("Save the poster").assertDoesNotExist(); assertEquals(1, kept.size)
+        tap("Close"); rule.onAllNodes(hasContentDescription("Photo taken", substring = true)).onLast().performClick(); settle(10)
+        tap("Save to your phone"); assertEquals(2, kept.size); rule.onNodeWithContentDescription("Make an A4 poster").assertDoesNotExist() // no voice, no poster
+    }
+
+    @Test fun `when the phone can't write it down, it can be typed`() {
+        val s = state(9 * 60_000L); s.voices.add(s.shots[0].id); s.hear = { Heard(null) }; show(s); fun settle() { repeat(9) { change {}; pass(100); Thread.sleep(50) } }
+        rule.mainClock.autoAdvance = false; change { s.gallery = true }; settle()
+        for (k in listOf("with your voice", "Save to your phone", "Make an A4 poster")) { rule.onNode(hasContentDescription(k, substring = true)).performClick(); settle() }
+        rule.onNodeWithText("Type what you said", substring = true).assertExists(); snap("poster-typed"); rule.onNodeWithContentDescription("Save the poster").performClick(); settle(); assertTrue(s.message!!.startsWith("Write your words"))
+    }
+
+    @Test fun `messages are written by hand, and leave by themselves`() {
+        val s = state(9 * 60_000L); show(s); fun line(t: String) = rule.onAllNodesWithText(t).fetchSemanticsNodes().size
+        rule.mainClock.autoAdvance = false; change { s.live = true }; pass(2000); change { s.say("Missed that one.\nTry again.") }; pass(2500); snap("note-camera"); assertEquals(1, line("Missed that one.\nTry again."))
+        pass(3500); change {}; pass(500); assertNull(s.message); assertEquals(0, line("Missed that one.\nTry again."))
+        change { s.say("Allow the microphone\nin your settings.") }; pass(2500); snap("note-long")
+        change { s.hush(); s.gallery = true }; pass(1000); change { s.say("Saved to your gallery.", glad = true) }; pass(2000); snap("note-glad")
+        change { s.still = true; s.say("Couldn’t save. Try again.") }; pass(50); snap("note-still") // at once, when the phone skips animations
+        change { s.hush() }; pass(500); change { s.say("Please allow the camera.", true) }; pass(9000); assertEquals(0, line("Please allow the camera.")); assertNotNull(s.message)
+        change { s.gallery = false }; pass(1500); assertEquals(1, line("Please allow the camera.")) // that one stays, on the camera
+    }
+
+    @Test fun `ink only appears, in the order of writing`() {
+        val face = org.robolectric.RuntimeEnvironment.getApplication().resources.getFont(R.font.handwriting); val w = Written("Still developing…", face, Color.RED, 56f, 700, 1f)
+        fun ink(ms: Float) = IntArray(w.w * w.h).also { w.page(ms).getPixels(it, 0, w.w, 0, 0, w.w, w.h) }.map { it ushr 24 }
+        fun right(p: List<Int>) = p.indices.filter { p[it] > 128 }.maxOfOrNull { it % w.w } ?: 0
+        var last = ink(0f); assertTrue(last.sum() < 2000)
+        for (k in 1..10) { val next = ink(w.takes * k / 10); assertTrue(next.indices.all { next[it] >= last[it] }); assertTrue(next.sum() > last.sum()); last = next }
+        assertTrue(right(ink(w.takes * .3f)) < right(last) * .7f); assertTrue(last.max() == 255); assertTrue(w.takes < 2000)
+    }
+
     @Test fun developingCantBeSavedYet() {
         val s = state(30_000); var kept = false
         show(s, keep = { kept = true })
         rule.mainClock.autoAdvance = false; change { s.gallery = true }; pass(900)
         rule.onNodeWithContentDescription("Photo still developing").performClick(); pass(900)
-        rule.onNodeWithContentDescription("Save to your phone").performClick(); pass(600)
+        rule.onNodeWithContentDescription("Save to your phone").performClick(); change {}
+        if (dir != null) for (k in 0..44) { snap("write%02d".format(k)); pass(40) } else pass(1800) // the writing, step by step
         assertFalse(kept); assertTrue(s.message!!.startsWith("Still developing")); snap("notyet")
     }
 

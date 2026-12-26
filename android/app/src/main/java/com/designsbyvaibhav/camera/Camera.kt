@@ -21,7 +21,7 @@ import java.util.concurrent.Executors
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-const val CAMERA_FAILED = "The camera couldn’t start. Press the shutter to try again."
+const val CAMERA_FAILED = "The camera won’t start.\nPress the shutter."
 
 // The phone's camera. onProblem gets a sentence, or null when everything works again.
 class Camera(private val context: Context, private val finder: Finder, private val onProblem: (String?) -> Unit) : LifecycleOwner {
@@ -44,7 +44,7 @@ class Camera(private val context: Context, private val finder: Finder, private v
         f.addListener({
             starting = false
             try { provider = f.get(); bind(screen); if (wanted) life.currentState = Lifecycle.State.RESUMED }
-            catch (e: Exception) { camera = null; onProblem(if (provider?.hasBack() == false) "No camera was found on this device." else CAMERA_FAILED) }
+            catch (e: Exception) { camera = null; onProblem(if (provider?.hasBack() == false) "No camera found." else CAMERA_FAILED) }
         }, { main.post(it) })
     }
     private fun ProcessCameraProvider.hasBack() = try { hasCamera(CameraSelector.DEFAULT_BACK_CAMERA) } catch (e: Exception) { false }
