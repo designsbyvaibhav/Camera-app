@@ -64,14 +64,13 @@ const val FRAME_CORNER = .8f // cut straight
 
 const val WIDEST = 620f // the widest a Polaroid gets up close
 
-val TILTS = floatArrayOf(-3f, 2.5f, -1.5f, 3.5f, -4f, 2f, -2.5f, 3f)
-val OFFSETS = floatArrayOf(4f, 26f, 0f, 18f, 30f, 6f, 22f, 10f)
+const val ACROSS = 4; const val EDGE = 22f // Polaroids in a row of the timeline, and the space beside them
+val TILTS = floatArrayOf(-1.5f, 2.5f, .8f, -3f, 2f, -1f, 3f); val DROPS = floatArrayOf(0f, 2f, -2f, 1f, 3f, -1f, 2f)
 
 val INK = Color(0xFF2A2A2F)
 val MUTE = Color(0xFF6F6F78)
 val PAPER = Color(0xFFF7F6F3)
 val PEN = Color(0xFF23408F) // the handwriting on a Polaroid
-val LINE = Color(0xFFD3D3DA)
 val HOT = Color(0xFFD5342A)
 val CLAY = Color(0xFFECECF0)
 val DIM = Color(0xA30B0B0D)

@@ -50,6 +50,7 @@ private fun style(size: Float, colour: Color, bold: Boolean = false, line: Float
 
 private val hour = DateTimeFormatter.ofPattern("h:mm a", Locale.US); private val monthly = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.UK)
 private val daily = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.UK); private val week = DateTimeFormatter.ofPattern("EEE", Locale.UK)
+private val date = DateTimeFormatter.ofPattern("d MMMM", Locale.UK); private val whole = DateTimeFormatter.ofPattern("EEEE", Locale.UK)
 val Shot.time: String get() = whenTaken.format(hour).lowercase(); val Shot.date: String get() = whenTaken.format(daily)
 private val Shot.today get() = whenTaken.toLocalDate() == LocalDate.now()
 private val Shot.weekday get() = if (today) "Today" else whenTaken.format(week)
@@ -68,15 +69,21 @@ fun left(p: Float): String { val c = ceil((1 - p) * DEVELOP / 1000 - .01f).toInt
 
 private val cache = object : LruCache<String, ImageBitmap>(64 * 1024) { override fun sizeOf(k: String, v: ImageBitmap) = v.width * v.height * 4 / 1024 }
 
-// p: 0 is lying in the gallery, 1 is up close. zoom: how much bigger it is than the small one
+private fun gone(close: Float) = (1 - close / .4f).coerceIn(0f, 1f)
+private fun DrawScope.ring(p: Float, w: Float) {
+    val r = Size(size.width - w, size.height - w); val o = Offset(w / 2, w / 2)
+    drawArc(Color(0xFFDCDCE1), 0f, 360f, false, o, r, style = Stroke(w)); drawArc(INK, -90f, 360 * p, false, o, r, style = Stroke(w))
+}
+
+// close: 0 is lying in the gallery, 1 is up close. tiny: too small to write on, so that only shows up close. zoom: how much bigger it is than the small one
 @Composable
-private fun Print(s: State, shot: Shot, width: Float, modifier: Modifier = Modifier, zoom: Float = 1f, close: () -> Float = { 0f }, player: (@Composable () -> Unit)? = null) {
-    val waiting = shot.id in s.waiting; val big = zoom > 1.3f; val key = shot.id + if (big) "+" else ""
-    val image by produceState(cache[key] ?: cache[shot.id], key, waiting) {
+private fun Print(s: State, shot: Shot, width: Float, modifier: Modifier = Modifier, zoom: Float = 1f, close: () -> Float = { 0f }, player: (@Composable () -> Unit)? = null, tiny: Boolean = false) {
+    val waiting = shot.id in s.waiting; val big = zoom > 1.3f; val key = shot.id + if (big) "+" else if (tiny) "-" else ""
+    val image by produceState(cache[key] ?: cache[shot.id] ?: cache[shot.id + "-"], key, waiting) {
         if (!waiting && cache[key] == null) withContext(Dispatchers.IO) {
             val path = s.store.file(shot).path; val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(path, o); o.inJustDecodeBounds = false; o.inSampleSize = 1
-            while (o.outWidth / (o.inSampleSize * 2) >= (if (big) 1080 else 540)) o.inSampleSize *= 2
+            while (o.outWidth / (o.inSampleSize * 2) >= (if (big) 1080 else if (tiny) 270 else 540)) o.inSampleSize *= 2
             BitmapFactory.decodeFile(path, o)?.asImageBitmap()
         }?.let { cache.put(key, it); value = it }
     }
@@ -86,23 +93,24 @@ private fun Print(s: State, shot: Shot, width: Float, modifier: Modifier = Modif
     Box(modifier.size((width * z).dp, (width * (if (player != null) TALL + PLAYER else TALL) * z).dp).drawBehind {
         // it gets longer while it is lifted
         val long = if (player != null) TALL + PLAYER * close().coerceIn(0f, 1f) else TALL
-        paper((FRAME_CORNER * z).dp.toPx(), Size(size.width, size.width * long))
+        paper(FRAME_CORNER.dp.toPx(), Size(size.width, size.width * long))
     }.semantics(mergeDescendants = true) { contentDescription = (if (ready) "Photo taken ${shot.date}, ${shot.time}" else "Photo still developing") + if (shot.id in s.voices) ", with your voice" else "" }) {
         Spacer(Modifier.offset((pad * z).dp, (head * z).dp).size((pic * z).dp).clipToBounds().background(UNDEVELOPED).drawBehind {
             image?.let { drawImage(it, dstSize = IntSize(ceil(size.width).toInt(), ceil(size.height).toInt()), alpha = picture(p), filterQuality = FilterQuality.High) }
             val w = wash(p); if (w > 0) drawRect(WASH, alpha = w)
         })
         Box(Modifier.offset(y = ((head + pic) * z).dp).size((width * z).dp, (strip * z).dp).clearAndSetSemantics {}) {
-            if (shot.id in s.voices) Icon((17 * z).dp, PEN, 1.8f, *Icons.voice, modifier = Modifier.align(Alignment.CenterEnd).padding(end = (pad * z).dp).graphicsLayer { alpha = 1 - close().coerceIn(0f, 1f) })
-            if (!ready) Row(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterVertically) {
-                Spacer(Modifier.size((17 * z).dp).drawBehind {
-                    val w = 2.4f * z.dp.toPx(); val r = Size(size.width - w, size.height - w); val o = Offset(w / 2, w / 2)
-                    drawArc(Color(0xFFDCDCE1), 0f, 360f, false, o, r, style = Stroke(w)); drawArc(INK, -90f, 360 * p, false, o, r, style = Stroke(w))
-                })
+            if (shot.id in s.voices) Icon(((if (tiny) 13 else 17) * z).dp, PEN, 1.8f, *Icons.voice, modifier = Modifier.align(if (tiny && ready) Alignment.Center else Alignment.CenterEnd).padding(end = if (tiny && ready) 0.dp else (pad * z).dp).graphicsLayer { alpha = gone(close()) })
+            fun here() = if (tiny) ((close() - .4f) / .6f).coerceIn(0f, 1f) else 1f // the writing comes when the marks have gone
+            if (tiny && !ready) Spacer(Modifier.align(Alignment.Center).size((12 * z).dp).graphicsLayer { alpha = gone(close()) }.drawBehind { ring(p, 2 * z.dp.toPx()) })
+            if (tiny && !big) Unit
+            else if (!ready) Row(Modifier.fillMaxSize().graphicsLayer { alpha = here() }, Arrangement.Center, Alignment.CenterVertically) {
+                Spacer(Modifier.size((17 * z).dp).drawBehind { ring(p, 2.4f * z.dp.toPx()) })
                 Spacer(Modifier.width((8 * z).dp)); BasicText(if (p >= 1f) "Almost there" else left(p), style = style(width * .078f * z, INK).copy(fontFeatureSettings = "tnum"))
             } else {
+                // faded with its colour: a layer would cut off letters that reach outside their line
                 @Composable fun line(t: String, big: Float, space: Float, at: Float) =
-                    BasicText(t, Modifier.fillMaxWidth().align(Alignment.Center).offset(y = (strip * z * (at - .5f)).dp), style = style(width * z * big, PEN).copy(letterSpacing = space.em, fontFamily = HAND, fontWeight = FontWeight.Normal))
+                    BasicText(t, Modifier.fillMaxWidth().align(Alignment.Center).offset(y = (strip * z * (at - .5f)).dp), color = { PEN.copy(alpha = here()) }, style = style(width * z * big, PEN).copy(letterSpacing = space.em, fontFamily = HAND, fontWeight = FontWeight.Normal))
                 line(shot.date, DATE_SIZE, 0f, DATE_AT); line(shot.time, TIME_SIZE, TIME_SPACE, TIME_AT)
             }
         }
@@ -110,20 +118,22 @@ private fun Print(s: State, shot: Shot, width: Float, modifier: Modifier = Modif
     }
 }
 
+// A voice being played: the round key and the player on the Polaroid both work it
+private class Playing(val x: Shot, val scope: CoroutineScope, val play: suspend (Shot, Float, (Float) -> Unit) -> Unit) {
+    var at by mutableFloatStateOf(0f); private var job by mutableStateOf<Job?>(null); val on get() = job != null
+    fun pause() { job?.cancel() }
+    fun press() { if (on) pause() else job = scope.launch { try { play(x, at) { at = it }; at = 0f } finally { job = null } } }
+}
+
 // The voice, drawn on the Polaroid with the same pen: play, one line for the sound, and the time
 @Composable
-private fun Player(s: State, x: Shot, w: Float, going: Boolean, close: () -> Float, play: suspend (Shot, Float, (Float) -> Unit) -> Unit) {
-    var at by remember { mutableFloatStateOf(0f) }; var job by remember { mutableStateOf<Job?>(null) }; val scope = rememberCoroutineScope(); val on = job != null
+private fun Player(s: State, playing: Playing, w: Float, close: () -> Float, press: () -> Unit) {
+    val x = playing.x; val at = playing.at; val on = playing.on
     val wave by produceState<Wave?>(null) { value = s.wave(x.id) }
-    LaunchedEffect(going) { if (going) job?.cancel() }
-    fun press() {
-        val now = job
-        if (now != null) now.cancel() else if (!going) job = scope.launch { try { play(x, at) { at = it }; at = 0f } finally { job = null } }
-    }
     // a voice that can't be read yet gets a calm line
     val levels = wave?.levels ?: List(WAVES) { .25f }
     Row(Modifier.offset((w * SIDE).dp, (w * (PLAYER_AT - .07f)).dp).size((w * (1 - 2 * SIDE)).dp, (w * .14f).dp).graphicsLayer { alpha = ((close() - .55f) / .45f).coerceIn(0f, 1f) }
-        .clickable(null, null, role = Role.Button) { press() }.semantics { contentDescription = if (on) "Pause your voice" else "Play your voice" }, verticalAlignment = Alignment.CenterVertically) {
+        .clickable(null, null, onClick = press).clearAndSetSemantics {}, verticalAlignment = Alignment.CenterVertically) {
         Spacer(Modifier.size((w * .052f).dp).drawWithCache {
             val k = size.width / 24; val m = Matrix().apply { scale(k, k) }
             val lines = (if (on) PAUSE else PLAY).map { ink(PathParser().parsePathString(it).toPath().apply { transform(m) }, w.dp.toPx() * PEN_WIDTH) }
@@ -170,6 +180,7 @@ fun GalleryScreen(s: State, keep: suspend (Shot) -> Unit, play: suspend (Shot, F
     var up by remember { mutableStateOf<Shot?>(null) }; val lift = remember { Animatable(0f) }; val scope = rememberCoroutineScope()
     val lying = remember { HashMap<String, Lying>() }; val time = rememberLazyListState(); val card = rememberLazyListState()
     val list = if (cards) card else time
+    val days by remember { derivedStateOf { s.shots.withIndex().groupBy { it.value.whenTaken.toLocalDate() }.values.toList() } }
     LaunchedEffect(s.gallery) { if (s.gallery) list.scrollToItem(0) }
     var going by remember { mutableStateOf(false) }
     val ease = remember { CubicBezierEasing(.3f, .85f, .25f, 1f) }
@@ -182,24 +193,27 @@ fun GalleryScreen(s: State, keep: suspend (Shot) -> Unit, play: suspend (Shot, F
         val room = PaddingValues(top = 98.dp + top, bottom = 130.dp + bottom)
         val W = maxWidth.value; val H = maxHeight
         if (s.shots.isEmpty()) Empty(back)
-        else if (!cards) LazyColumn(Modifier.fillMaxSize().drawBehind { val from = if (time.firstVisibleItemIndex > 0) 0f else max(0f, (98.dp + top).toPx() - time.firstVisibleItemScrollOffset); drawRect(LINE, Offset(79.dp.toPx(), from), Size(1.dp.toPx(), size.height - from)) }, time, room) {
-            val space = W - 116; val width = min(222f, space * .86f)
-            itemsIndexed(s.shots, { _, x -> x.id }) { i, x ->
-                val day = i == 0 || s.shots[i - 1].whenTaken.toLocalDate() != x.whenTaken.toLocalDate()
-                Box(Modifier.fillMaxWidth().padding(top = if (day && i > 0) 46.dp else 0.dp, bottom = 4.dp)) {
-                    if (day) Day(x)
-                    val l = remember(width) { Lying(width) }; lying[x.id] = l
-                    val shift = if (day && i > 0) 46 else 0
-                    Print(s, x, width, Modifier.padding(start = 102.dp).graphicsLayer {
-                        val from = time.layoutInfo.visibleItemsInfo.find { it.index == i }?.offset
-                        val y = (from ?: 0) + (98 + shift).dp.toPx() + top.toPx()
-                        val p = if (s.still) 1f else ((H.toPx() - y - 44.dp.toPx()) / (H.toPx() * .42f)).coerceIn(0f, 1f); val e = 1 - (1 - p).pow(3)
-                        // counted from the oldest, so a photo always lies the way it first landed
-                        val k = s.shots.size - 1 - i; val d = if (k % 2 == 1) 1 else -1; val n = k % TILTS.size
-                        translationX = (OFFSETS[n] * .8f + (1 - e) * d * 30).dp.toPx(); translationY = ((1 - e) * 50).dp.toPx()
-                        rotationZ = TILTS[n] + (1 - e) * d * 10; scaleX = .6f + .4f * e; scaleY = scaleX
-                        alpha = if (up == x) 0f else 1f
-                    }.onGloballyPositioned { l.at = it }.clickable(null, null, role = Role.Button) { raise(x) })
+        else if (!cards) LazyColumn(Modifier.fillMaxSize(), time, PaddingValues(top = 92.dp + top, bottom = 130.dp + bottom)) {
+            val width = (W - 2 * EDGE) / ACROSS; val tall = width * TALL + 10
+            itemsIndexed(days, { _, d -> d[0].value.id }) { i, d ->
+                Column(Modifier.fillMaxWidth().padding(bottom = 28.dp)) {
+                    Day(d[0].value)
+                    d.chunked(ACROSS).forEachIndexed { line, row ->
+                        Box(Modifier.padding(start = EDGE.dp).height(tall.dp)) {
+                            row.forEachIndexed { n, (nr, x) -> key(x.id) {
+                                val l = remember(width) { Lying(width) }; lying[x.id] = l
+                                // counted from the oldest, so a photo always lies the way it first landed
+                                val k = (s.shots.size - 1 - nr).mod(TILTS.size)
+                                Print(s, x, width, Modifier.offset((n * width).dp).graphicsLayer {
+                                    // rows grow and settle as they come up from the bottom
+                                    val y = (time.layoutInfo.visibleItemsInfo.find { it.index == i }?.offset ?: 0) + (92 + 39 + line * tall).dp.toPx() + top.toPx()
+                                    val p = if (s.still) 1f else ((H.toPx() - y) / (H.toPx() * .22f)).coerceIn(0f, 1f); val e = 1 - (1 - p).pow(3)
+                                    translationY = (DROPS[k] + (1 - e) * 24).dp.toPx(); rotationZ = TILTS[k] * (3 - 2 * e); scaleX = .8f + .2f * e; scaleY = scaleX
+                                    alpha = if (up == x) 0f else 1f
+                                }.onGloballyPositioned { l.at = it }.clickable(null, null, role = Role.Button) { raise(x) }, tiny = true)
+                            } }
+                        }
+                    }
                 }
             }
         }
@@ -223,7 +237,7 @@ fun GalleryScreen(s: State, keep: suspend (Shot) -> Unit, play: suspend (Shot, F
         if (s.shots.isNotEmpty()) {
             val first by remember(list) { derivedStateOf { val i = list.layoutInfo; i.visibleItemsInfo.lastOrNull { it.offset < 52 * i.viewportSize.width / W }?.index ?: 0 } }
             Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to Color(0xFFF5F5F7), .62f to Color(0xFFF5F5F7), 1f to Color(0x00F5F5F7))).padding(top = 28.dp + top, bottom = 26.dp), Alignment.Center) {
-                BasicText(s.shots.getOrNull(first)?.whenTaken?.format(monthly) ?: "", Modifier.semantics { heading() }, style = style(21f, INK, true, 1.1f))
+                BasicText((if (cards) s.shots.getOrNull(first) else days.getOrNull(first)?.first()?.value)?.whenTaken?.format(monthly) ?: "", Modifier.semantics { heading() }, style = style(21f, INK, true, 1.1f))
             }
         }
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 24.dp + bottom), Arrangement.SpaceBetween) {
@@ -246,6 +260,8 @@ fun GalleryScreen(s: State, keep: suspend (Shot) -> Unit, play: suspend (Shot, F
             val voice = x.id in s.voices; val h = l.width * if (voice) TALL + PLAYER else TALL
             val zoom = min(min(WIDEST, W - 36) / l.width, (H.value - 28 - top.value - 112 - bottom.value) / h)
             val density = LocalDensity.current.density
+            val here = rememberCoroutineScope(); val playing = remember(x.id) { Playing(x, here, play) }; val press = { if (!going) playing.press() }
+            LaunchedEffect(going) { if (going) playing.pause() }
             Box(Modifier.fillMaxSize().drawBehind { drawRect(VEIL, alpha = lift.value.coerceIn(0f, 1f)) }.clickable(null, null) { lower() }.clearAndSetSemantics {})
             Box(Modifier.fillMaxSize().padding(top = 28.dp + top, bottom = 112.dp + bottom), Alignment.Center) {
                 var middle by remember { mutableStateOf(Offset.Zero) }
@@ -257,7 +273,7 @@ fun GalleryScreen(s: State, keep: suspend (Shot) -> Unit, play: suspend (Shot, F
                         val up = if (voice) l.width * zoom * density * PLAYER / 2 * k else 0f; val a = Math.toRadians(o.turn.toDouble())
                         translationX = (o.x - middle.x - up * sin(a).toFloat()) * (1 - t); translationY = (o.y - middle.y + up * cos(a).toFloat()) * (1 - t); rotationZ = o.turn * (1 - t)
                         scaleX = k + (1 - k) * t; scaleY = scaleX
-                    }.clickable(null, null) { lower() }, zoom, { lift.value }, if (voice) { { Player(s, x, l.width * zoom, going, { lift.value }, play) } } else null)
+                    }.clickable(null, null) { lower() }, zoom, { lift.value }, if (voice) { { Player(s, playing, l.width * zoom, { lift.value }, press) } } else null, tiny = !cards)
                 }
             }
             var now by remember { mutableLongStateOf(clock()) }
@@ -266,6 +282,10 @@ fun GalleryScreen(s: State, keep: suspend (Shot) -> Unit, play: suspend (Shot, F
             var saving by remember { mutableStateOf(false) }
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 24.dp + bottom).graphicsLayer { compositingStrategy = CompositingStrategy.ModulateAlpha; alpha = lift.value.coerceIn(0f, 1f) }) {
                 val round: DrawScope.(Float) -> Unit = { floating(size.width / 2); pressed(it, size.width / 2) }
+                if (voice) Pressable(if (playing.on) "Pause your voice" else "Play your voice", Modifier.size(62.dp).align(Alignment.CenterStart), {
+                    round(it)
+                    if (playing.at > 0) { val i = 5.dp.toPx(); drawArc(PEN, -90f, 360 * playing.at, false, Offset(i, i), Size(size.width - 2 * i, size.height - 2 * i), style = Stroke(2.5f.dp.toPx(), cap = StrokeCap.Round)) }
+                }, press) { Icon(24.dp, Color(0xFF6C6C74), 1.7f, *(if (playing.on) Icons.pause else Icons.play)) }
                 Pressable("Close", Modifier.size(62.dp).align(Alignment.Center), round, ::lower) { Icon(24.dp, Color(0xFF6C6C74), 1.7f, *Icons.close) }
                 Pressable("Save to your phone", Modifier.size(62.dp).align(Alignment.CenterEnd), round, {
                     if (!ready) s.say("Still developing. You can save it when it’s ready.")
@@ -277,12 +297,12 @@ fun GalleryScreen(s: State, keep: suspend (Shot) -> Unit, play: suspend (Shot, F
 }
 
 @Composable
-private fun Day(x: Shot) {
-    val colour = if (x.today) HOT else INK
-    Column(Modifier.padding(top = 14.dp).width(62.dp), horizontalAlignment = Alignment.End) {
-        BasicText("${x.whenTaken.dayOfMonth}", style = style(38f, colour, true, .9f)); Spacer(Modifier.height(7.dp)); BasicText(x.weekday, style = style(15f, MUTE))
+private fun Day(x: Shot) = Row(Modifier.padding(start = (EDGE + 2).dp, bottom = 15.dp).height(24.dp).semantics(mergeDescendants = true) { heading() }, verticalAlignment = Alignment.CenterVertically) {
+    if (x.today) BasicText("Today", style = style(20f, HOT, true)) else {
+        BasicText(x.whenTaken.format(date), style = style(20f, INK, true))
+        Spacer(Modifier.padding(horizontal = 9.dp).size(4.dp).background(Color(0xFFC4C4CC), CircleShape))
+        BasicText(x.whenTaken.format(whole), style = style(18f, MUTE))
     }
-    Spacer(Modifier.padding(start = 71.dp, top = 23.dp).size(17.dp).background(Color(0xFFF2F2F5), CircleShape).padding(5.dp).background(colour, CircleShape))
 }
 
 @Composable

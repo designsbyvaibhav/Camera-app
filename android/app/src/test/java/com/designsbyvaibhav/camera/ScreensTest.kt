@@ -12,6 +12,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import androidx.compose.ui.geometry.Offset
 import java.io.File
 import java.nio.file.Files
 import kotlin.math.abs
@@ -71,6 +72,19 @@ class ScreensTest {
         rule.onNodeWithContentDescription("Cards").performClick(); repeat(8) { pass(100); Thread.sleep(60) }; snap("cards")
     }
 
+    @Test fun `the timeline is a grid of four, grouped by day`() {
+        val m = 60_000L; val s = state(*LongArray(20) { when { it < 3 -> longArrayOf(70_000, 12 * m, 40 * m)[it]; it < 7 -> day + it * m; it < 14 -> 5 * day + it * m; it < 16 -> 6 * day + it * m; else -> 9 * day + it * m } })
+        for (k in listOf(1, 4, 9, 13, 17)) s.voices.add(s.shots[k].id)
+        show(s); rule.mainClock.autoAdvance = false; change { s.gallery = true }; repeat(25) { pass(100); Thread.sleep(60) }; snap("grid")
+        rule.onNodeWithText("Today").assertExists(); val all = rule.onAllNodes(hasContentDescription("Photo", substring = true))
+        fun at(i: Int) = all[i].fetchSemanticsNode().positionInRoot
+        for (i in 4..6) assertTrue(at(i).x > at(i - 1).x + 100) // one day, one row
+        for (i in 11..13) assertTrue(at(i).y > at(i - 4).y + 100) // the fifth starts a new row
+        all[1].performClick(); pass(60); snap("grid-lift0"); pass(60); snap("grid-lift"); repeat(9) { pass(100); Thread.sleep(60) }; snap("grid-up")
+        rule.onNodeWithContentDescription("Close").performClick(); repeat(8) { pass(100) }
+        rule.onRoot().performTouchInput { swipe(Offset(centerX, 1100f), Offset(centerX, 300f), 900) }; repeat(20) { pass(100); Thread.sleep(40) }; snap("grid-down")
+    }
+
     @Test fun developingCantBeSavedYet() {
         val s = state(30_000); var kept = false
         show(s, keep = { kept = true })
@@ -105,10 +119,15 @@ class ScreensTest {
         rule.onNodeWithContentDescription("Pause your voice").performClick(); pass(300); assertEquals(1, stopped); snap("voice-paused")
         rule.onNodeWithContentDescription("Play your voice").performClick(); pass(300)
         assertEquals(listOf(0f, .4f), starts) // it goes on where it was paused
-        rule.onNodeWithContentDescription("Close").performClick(); pass(150); snap("voice-lowering"); repeat(8) { pass(100) }; assertEquals(2, stopped)
+        // the player on the Polaroid works the same voice as the round key
+        fun tapPolaroid() { rule.onRoot().performTouchInput { val at = Offset(width * .17f, height * PLAYER_Y); down(at); up() }; pass(300); change {}; pass(100) }
+        tapPolaroid(); assertEquals(2, stopped); rule.onNodeWithContentDescription("Play your voice").assertExists()
+        tapPolaroid(); assertEquals(3, starts.size); rule.onNodeWithContentDescription("Pause your voice").assertExists()
+        rule.onNodeWithContentDescription("Close").performClick(); pass(150); snap("voice-lowering"); repeat(8) { pass(100) }; assertEquals(3, stopped)
         rule.onAllNodes(hasContentDescription("Photo taken", substring = true)).onLast().performClick(); repeat(8) { pass(100) }
         rule.onNodeWithContentDescription("Save to your phone").assertExists(); rule.onNodeWithContentDescription("Play your voice").assertDoesNotExist()
     }
 }
 
+private const val PLAYER_Y = .693f // where the player is on the screen, up close
 private const val SHUTTER = "Take a photo. Hold to add your voice"
