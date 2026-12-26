@@ -5,6 +5,14 @@ Every version of the Android app, newest first. Add an entry with every new vers
 To go back to an older version, build its commit with a higher `versionCode` and install it as an update.
 Android doesn't install an older APK over a newer one, and uninstalling removes the photos in the app.
 
+## 1.11 (26 Dec 2026)
+
+- A photo with a voice note can also be saved as an A4 poster to print, with what was said in handwriting.
+- The phone writes down the words itself (English, Android 13 or newer). They can be corrected or typed before saving.
+- Messages are short and handwritten at the top of the screen, stroke by stroke: red when something needs attention, blue for good news.
+
+Commit `7633369`
+
 ## 1.10 (26 Dec 2026)
 
 - Voice notes last up to 10 seconds. Longer ones recorded before stay as they are.
