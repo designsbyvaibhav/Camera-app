@@ -33,6 +33,7 @@ const val GRAIN_MOVES = 80L // the grain in the viewfinder moves every so many m
 
 // Holding the shutter takes the photo and records a voice with it. All in ms.
 const val HINT = "Hold to record a voice note" // above the shutter
+const val HINT_SIZE = 12
 const val VOICE_HOLD = 350L // held this long, it is no longer a tap
 const val VOICE_AFTER = 150L // recording starts this long after the click
 const val VOICE_LEAST = 700L // anything shorter was a slow tap, not a voice

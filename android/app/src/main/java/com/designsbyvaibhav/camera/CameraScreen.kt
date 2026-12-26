@@ -165,7 +165,7 @@ fun CameraScreen(s: State, finder: Finder?, feel: Feel?, zoomTo: (Float) -> Unit
 // What holding the shutter does. While it records, the words roll over to "Recording"
 @Composable
 private fun Hint(open: Float, modifier: Modifier) {
-    val o = open.coerceIn(0f, 1f); val size = with(LocalDensity.current) { 14.dp.toSp() } // there is only room for one size
+    val o = open.coerceIn(0f, 1f); val size = with(LocalDensity.current) { HINT_SIZE.dp.toSp() } // there is only room for one size
     Box(modifier.fillMaxWidth().clearAndSetSemantics {}, Alignment.Center) {
         @Composable fun words(t: String, colour: Color, weight: FontWeight, shown: Float, down: Dp) =
             BasicText(t, Modifier.offset { IntOffset(0, down.roundToPx()) }, style = TextStyle(colour, size, weight, fontFamily = TEXT), color = { colour.copy(alpha = shown.coerceIn(0f, 1f)) })
