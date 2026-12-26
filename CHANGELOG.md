@@ -5,6 +5,13 @@ Every version of the Android app, newest first. Add an entry with every new vers
 To go back to an older version, build its commit with a higher `versionCode` and install it as an update.
 Android doesn't install an older APK over a newer one, and uninstalling removes the photos in the app.
 
+## 1.8 (26 Dec 2026)
+
+- The round play button is back at the bottom. It and the player on the Polaroid work together.
+- The timeline is a grid of four Polaroids per row, grouped by day.
+
+Commit `1765d2d`
+
 ## 1.7 (26 Dec 2026)
 
 - Voice notes play on the Polaroid itself, with a player drawn in the same blue pen as the date. The Polaroid grows a little longer for it.
