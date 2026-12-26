@@ -131,8 +131,8 @@ class Finder(private val onFirstFrame: () -> Unit) : TextureView.SurfaceTextureL
         val two = arrayOf(FILMS[film], FILMS[next])
         fun colours(name: String, f: (Film) -> FloatArray) = GLES20.glUniform3fv(look[name], 2, FloatArray(6) { f(two[it / 3])[it % 3] / 255 }, 0)
         colours("blacks") { it.black }; colours("whites") { it.white }; colours("leaks") { it.leak }
-        GLES20.glUniform3fv(look["look"], 2, two.flatMap { listOf(it.sat, it.edge, it.leakAlpha) }.toFloatArray(), 0)
-        GLES20.glUniform2f(look["lens"], GLOW, S_CURVE); GLES20.glUniform2f(look["grain"], GRAIN / 255, GRAINS / 512f)
+        GLES20.glUniform4fv(look["look"], 2, two.flatMap { listOf(it.sat, it.edge, it.leakAlpha, it.curve) }.toFloatArray(), 0)
+        GLES20.glUniform1f(look["lens"], GLOW); GLES20.glUniform2f(look["grain"], GRAIN / 255, GRAINS / 512f)
         paint()
         val shown = EGL14.eglSwapBuffers(display, out)
         current(idle)

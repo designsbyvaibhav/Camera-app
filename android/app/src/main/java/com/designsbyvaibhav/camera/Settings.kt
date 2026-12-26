@@ -12,19 +12,18 @@ const val SMALLEST = 1080 // or this, when the camera gives less
 const val QUALITY = 95
 const val SQUARE_AT = .42f // where the photo square sits in the leftover height of the viewfinder
 
-// Colours are 0..255. edge: darkening towards the edges. leak: light in the top left corner
-class Film(val name: String, val sat: Float, val black: FloatArray, val white: FloatArray, val edge: Float, val leak: FloatArray)
+// Colours are 0..255. edge: darkening towards the edges. leak: light in the top left corner, and how
+// much of it. curve: contrast, 0 to 1. The app opens with the first film.
+class Film(val name: String, val sat: Float, val black: FloatArray, val white: FloatArray, val edge: Float, val leak: FloatArray, val leakAlpha: Float = 56 / 255f, val curve: Float = .45f)
 
 private fun rgb(r: Int, g: Int, b: Int) = floatArrayOf(r.toFloat(), g.toFloat(), b.toFloat())
 val FILMS = listOf(
+    Film("Mono", 0f, rgb(14, 14, 15), rgb(252, 251, 249), .2f, rgb(255, 255, 255), 28 / 255f, .85f),
     Film("Classic", .86f, rgb(34, 32, 40), rgb(252, 246, 228), .16f, rgb(255, 217, 168)),
     Film("Sunny", 1.02f, rgb(48, 28, 24), rgb(255, 240, 200), .12f, rgb(255, 217, 168)),
     Film("Cool", .74f, rgb(26, 38, 54), rgb(236, 246, 244), .16f, rgb(216, 240, 255)),
-    Film("Mono", 0f, rgb(32, 31, 33), rgb(246, 245, 242), .2f, rgb(255, 255, 255)),
 )
-val Film.leakAlpha get() = if (name == "Mono") 48 / 255f else 56 / 255f
 
-const val S_CURVE = .45f
 const val GLOW = .2f // how far light spills out of bright areas
 const val GRAIN = 9f // film grain, and how many grains fit across the photo
 const val GRAINS = 1080

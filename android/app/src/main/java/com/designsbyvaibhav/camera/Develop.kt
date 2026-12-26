@@ -47,7 +47,7 @@ fun develop(px: IntArray, n: Int, film: Film, seed: Long, grain: Float = GRAIN, 
             val dust = ((dustOf.nextDouble() - .5) * fine / 255).toFloat()
             for (c in 0..2) {
                 val e = ((l + (p[c] - l) * film.sat) * dark + dust).coerceIn(0f, 1f)
-                val s = e * (1 - S_CURVE) + e * e * (3 - 2 * e) * S_CURVE
+                val s = e * (1 - film.curve) + e * e * (3 - 2 * e) * film.curve
                 o[c] = (film.black[c] + (film.white[c] - film.black[c]) * s) / 255f
             }
             // grain shows most in the middle tones, like on film

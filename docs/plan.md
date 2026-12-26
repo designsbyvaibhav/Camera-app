@@ -53,6 +53,8 @@ First soften the picture slightly and let bright areas glow a little, like a rea
 | Cool | 0.74 | 26, 38, 54 | 236, 246, 244 | 0.16 |
 | Mono | 0 | 32, 31, 33 | 246, 245, 242 | 0.20 |
 
+**Android (26 Dec 2026):** the app opens with Mono, which is now the first film, then Classic, Sunny and Cool. Its Mono has more contrast: black 14, 14, 15, white 252, 251, 249, a stronger S-curve (85%) and a weaker corner glow. The web version keeps the table above.
+
 ### Not in the real app
 
 - Tapping the picture to switch between sample photos and the real camera, and the message about it. That is only for the prototype.
