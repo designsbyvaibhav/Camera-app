@@ -5,6 +5,16 @@ Every version of the Android app, newest first. Add an entry with every new vers
 To go back to an older version, build its commit with a higher `versionCode` and install it as an update.
 Android doesn't install an older APK over a newer one, and uninstalling removes the photos in the app.
 
+## 1.14 (26 Dec 2026)
+
+- While a photo develops, a blue pen draws a line around it. The circle and the time left are gone, and the date and time are there from the start.
+- Photos develop in 1.5 minutes instead of 2.
+- The month and dates in the gallery are smaller and in a new font, Instrument Sans. The weekday is gone and "Today" is no longer red.
+- Handwritten messages are smaller.
+- The small Polaroid in the save choice has no voice icon.
+
+Commit `99435b1`
+
 ## 1.13 (26 Dec 2026)
 
 - The A4 poster is only offered when the phone could write down what was said. Otherwise save saves the Polaroid.
