@@ -112,6 +112,7 @@ class RulesTest {
         assertTrue(s.file(a).path.startsWith(c.dataDir.path)); assertEquals(0, pictures.size)
         keep(c, a, "1 Jan", "12:00")
         assertEquals(listOf("polaroid-frame-${a.id}.jpg"), pictures.map { it.getAsString(MediaStore.Images.Media.DISPLAY_NAME) })
+        System.getProperty("shots")?.let { File(it, "saved.jpg").writeBytes(out.toByteArray()) }
         assertTrue(out.size() > 0); assertEquals(listOf(b, a), s.all())
     }
 

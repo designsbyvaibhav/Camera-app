@@ -51,6 +51,13 @@ const val TOAST_SHOWS = 4200L
 const val SLIDE = 550 // between camera and gallery
 const val LIFT_UP = 460
 const val LIFT_DOWN = 360
+// A Polaroid, measured from a photo of a real one (REF-009 in docs/plan.md), as parts of its width.
+const val SIDE = .072f; const val HEAD = .092f; const val STRIP = .31f // the white around the picture
+const val TALL = HEAD + 1 - 2 * SIDE + STRIP
+const val DATE_SIZE = .06f; const val TIME_SIZE = .05f; const val TIME_SPACE = .07f // spaced, or the thin colon gets lost
+const val DATE_AT = .4f; const val TIME_AT = .66f // how far down the strip
+const val FRAME_CORNER = .8f // cut straight
+
 const val WIDEST = 620f // the widest a Polaroid gets up close
 
 val TILTS = floatArrayOf(-3f, 2.5f, -1.5f, 3.5f, -4f, 2f, -2.5f, 3f)
@@ -58,6 +65,8 @@ val OFFSETS = floatArrayOf(4f, 26f, 0f, 18f, 30f, 6f, 22f, 10f)
 
 val INK = Color(0xFF2A2A2F)
 val MUTE = Color(0xFF6F6F78)
+val PAPER = Color(0xFFF7F6F3)
+val PEN = Color(0xFF23408F) // the handwriting on a Polaroid
 val LINE = Color(0xFFD3D3DA)
 val HOT = Color(0xFFD5342A)
 val CLAY = Color(0xFFECECF0)

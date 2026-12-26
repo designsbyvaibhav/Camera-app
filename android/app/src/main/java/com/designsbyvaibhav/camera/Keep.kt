@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.*
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.compose.ui.graphics.toArgb
 import java.io.OutputStream
 import kotlin.math.roundToInt
 
@@ -27,24 +28,23 @@ private fun put(context: Context, name: String, t: Long, write: (OutputStream) -
     }
 }
 
-// The finished Polaroid, frame, date and time included, in the timeline's proportions.
+// The finished Polaroid, frame, date and time included, with the same proportions as in the gallery.
 fun framed(picture: Bitmap, date: String, time: String, face: Typeface): Bitmap {
-    val n = picture.width; val u = n / 195f; val side = 13.5f * u; val strip = 49 * u
-    val out = Bitmap.createBitmap((n + 2 * side).roundToInt(), (side + n + strip).roundToInt(), Bitmap.Config.ARGB_8888)
-    val c = Canvas(out); c.drawColor(Color.WHITE)
-    c.save(); c.clipPath(Path().apply { addRoundRect(side, side, side + n, side + n, 4 * u, 4 * u, Path.Direction.CW) }); c.drawBitmap(picture, side, side, null); c.restore()
-    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face; textAlign = Paint.Align.CENTER }
-    fun line(words: String, size: Float, colour: Int, at: Float) {
-        p.textSize = size; p.color = colour; val m = p.fontMetrics
-        c.drawText(words, out.width / 2f, side + n + strip * at - (m.ascent + m.descent) / 2, p)
+    val w = picture.width / (1 - 2 * SIDE)
+    val out = Bitmap.createBitmap(w.roundToInt(), (w * TALL).roundToInt(), Bitmap.Config.ARGB_8888)
+    val c = Canvas(out); c.drawColor(PAPER.toArgb()); c.drawBitmap(picture, w * SIDE, w * HEAD, null)
+    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face; textAlign = Paint.Align.CENTER; color = PEN.toArgb() }
+    fun line(words: String, size: Float, space: Float, at: Float) {
+        p.textSize = w * size; p.letterSpacing = space; val m = p.fontMetrics
+        c.drawText(words, w / 2, w * (TALL - STRIP + STRIP * at) - (m.ascent + m.descent) / 2, p)
     }
-    line(date, 17 * u, 0xFF2A2A2F.toInt(), .35f); line(time, 17 * .7f * u, 0xFF6F6F78.toInt(), .7f)
+    line(date, DATE_SIZE, 0f, DATE_AT); line(time, TIME_SIZE, TIME_SPACE, TIME_AT)
     return out
 }
 
 // The only way a photo gets into the phone's gallery: when someone presses save on it.
 fun keep(c: Context, s: Shot, date: String, time: String) {
     val b = BitmapFactory.decodeFile(Store(c.filesDir).file(s).path)
-    val f = framed(b, date, time, c.resources.getFont(R.font.barlow_medium))
+    val f = framed(b, date, time, c.resources.getFont(R.font.handwriting))
     put(c, "polaroid-frame-${s.id}.jpg", s.t) { check(f.compress(Bitmap.CompressFormat.JPEG, 92, it)) }
 }

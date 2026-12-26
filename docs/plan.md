@@ -131,6 +131,7 @@ An Android app for taking Polaroid-style photos directly in the app. The Polaroi
 - **Mobile app, Android.** Kotlin, in the `android` folder (chosen 25 Dec 2026 for the best camera and performance).
 - **Name: Polaroid.** It is a registered brand, so a public release would need another name.
 - **Android photos: as sharp as the camera allows, with a little fine grain.** Up to 2160 x 2160, no softening, a weaker glow (after trying it on a phone). The web version keeps its softer look.
+- **Android Polaroids look like REF-009 (26 Dec 2026):** straight corners, warm off-white card, a wide strip at the bottom and a shadow that stays close. The date is handwritten in blue ink with the time smaller below it, on every Polaroid and also on the saved copy. The font is Nothing You Could Do (free, SIL Open Font License). Proportions are in `Settings.kt`. While a photo develops, the ring and time left keep the app's own font.
 - **App icon:** a plain white Polaroid frame on red. It stays the same; Android can't show progress on it.
 
 ## Leaning towards
@@ -214,6 +215,12 @@ An Android app for taking Polaroid-style photos directly in the app. The Polaroi
 - **Source:** Pinterest, a soft blue-grey button with a fingerprint (screenshot, 25 Dec 2026). Link: to add.
 - **What we like:** it looks real, soft, natural and ready to be touched.
 - **What we'd change:** no fingerprint and no small light. Our body colour instead of blue.
+
+### REF-009: Polaroid with handwriting
+
+- **Source:** Pinterest, posted by Oksana Rublenko, "Minimal Travel Branding" (screenshot, 26 Dec 2026). Link: to add.
+- **What we like:** the whole Polaroid: its proportions, off-white card, straight corners, and two small lines of blue handwriting.
+- **What we took:** all of it. The place name becomes the date, and the year becomes the time.
 
 ## Open questions
 

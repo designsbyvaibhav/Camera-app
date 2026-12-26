@@ -42,6 +42,7 @@ import kotlin.math.sin
 
 val NUM = FontFamily(Font(R.font.barlow_medium, FontWeight.Medium), Font(R.font.barlow_semibold, FontWeight.SemiBold))
 val TEXT = FontFamily(Font(R.font.inter))
+val HAND = FontFamily(Font(R.font.handwriting))
 
 private fun blurred(colour: Color, px: Float, style: Brush? = null, size: Size = Size.Zero) = Paint().apply {
     if (style != null) style.applyTo(size, this, 1f) else color = colour
@@ -132,6 +133,11 @@ fun DrawScope.waves(levels: List<Float>, from: Float, to: Float, step: Float, al
 fun DrawScope.key(corner: Float) {
     shadow(6f, 8f, 15f, 0f, Color(0x4D9A9EAE), corner); shadow(-5f, -6f, 13f, 1f, Color(0xD9FFFFFF), corner)
     drawPath(path(Rect(Offset.Zero, size), corner), CLAY); shallow(corner)
+}
+// the card of a Polaroid: thin, so its shadow stays close
+fun DrawScope.paper(corner: Float) {
+    shadow(0f, 10f, 20f, -8f, Color(0x332A2A3A), corner); shadow(0f, 1.5f, 3.5f, 0f, Color(0x472A2A3A), corner)
+    drawRoundRect(PAPER, cornerRadius = CornerRadius(corner))
 }
 // the keys that float over the photos
 fun DrawScope.floating(corner: Float) {

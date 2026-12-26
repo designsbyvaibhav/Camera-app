@@ -267,7 +267,7 @@ private fun Fly(t: Float, glass: Rect, key: Rect) {
     if (t <= 0f || t >= 1f || glass.isEmpty) return
     val ease = remember { CubicBezierEasing(.45f, 0f, .3f, 1f) }; val d = LocalDensity.current.density
     val e = ease.transform(t); val q = square(glass.width, glass.height)
-    val w = q.w * .62f; val h = w * 1.17f; val x = glass.left + glass.width / 2; val y = glass.top + q.y + q.h / 2
+    val w = q.w * .62f; val h = w * TALL; val x = glass.left + glass.width / 2; val y = glass.top + q.y + q.h / 2
     val a = (e / .25f).coerceAtMost(1f); val b = ((e - .25f) / .71f).coerceIn(0f, 1f); val c = ((e - .96f) / .04f).coerceIn(0f, 1f)
     val small = 26 * d / w
     Box(Modifier.size((w / d).dp, (h / d).dp).graphicsLayer {
@@ -275,8 +275,8 @@ private fun Fly(t: Float, glass: Rect, key: Rect) {
         rotationZ = -2 * a - 4 * b; val k = 1.06f - .06f * a + (small - 1) * b; scaleX = k; scaleY = k
     }.drawBehind {
         val alpha = (a - .1f * b) * (1 - c) // drawn into the colours, so the shadow isn't cut off
-        shadow(0f, 14f, 26f, -6f, Color.Black.copy(alpha = .6f * alpha), 7.dp.toPx())
-        drawRoundRect(Color.White, alpha = alpha, cornerRadius = androidx.compose.ui.geometry.CornerRadius(7.dp.toPx()))
-        drawRoundRect(UNDEVELOPED, Offset(size.width * .06f, size.height * .06f), Size(size.width * .88f, size.height * .73f), androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()), alpha = alpha)
+        shadow(0f, 14f, 26f, -6f, Color.Black.copy(alpha = .6f * alpha), 0f)
+        drawRect(PAPER, alpha = alpha)
+        drawRect(UNDEVELOPED, Offset(size.width * SIDE, size.width * HEAD), Size(size.width * (1 - 2 * SIDE), size.width * (1 - 2 * SIDE)), alpha)
     })
 }

@@ -18,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -66,7 +67,7 @@ private val cache = object : LruCache<String, ImageBitmap>(64 * 1024) { override
 
 // p: 0 is lying in the gallery, 1 is up close. zoom: how much bigger it is than the small one
 @Composable
-private fun Print(s: State, shot: Shot, width: Float, pad: Float, text: Float, top: Float, bottom: Float, modifier: Modifier = Modifier, zoom: Float = 1f, close: (() -> Float)? = null, shade: Boolean = true) {
+private fun Print(s: State, shot: Shot, width: Float, modifier: Modifier = Modifier, zoom: Float = 1f, close: () -> Float = { 0f }) {
     val waiting = shot.id in s.waiting; val big = zoom > 1.3f; val key = shot.id + if (big) "+" else ""
     val image by produceState(cache[key] ?: cache[shot.id], key, waiting) {
         if (!waiting && cache[key] == null) withContext(Dispatchers.IO) {
@@ -78,36 +79,33 @@ private fun Print(s: State, shot: Shot, width: Float, pad: Float, text: Float, t
     }
     var p by remember(shot.id) { mutableFloatStateOf(developed(shot, clock())) }
     LaunchedEffect(shot.id, s.gallery) { while (s.gallery && p < 1f) { p = developed(shot, clock()); delay(if (s.still) 1000 else 100) } }
-    val ready = p >= 1f && !waiting; val z = zoom; val pic = width - 2 * pad; val strip = top + bottom + text
-    Box(modifier.size((width * z).dp, ((pad + pic + strip) * z).dp).drawBehind {
-        val c = 8 * z
-        if (shade) { shadow(0f, 22f, 34f, -14f, Color(0x472A2A3A), c.dp.toPx()); shadow(0f, 1f, 2f, 0f, Color(0x142A2A3A), c.dp.toPx()) }
-        drawRoundRect(Color.White, cornerRadius = CornerRadius(c.dp.toPx()))
+    val ready = p >= 1f && !waiting; val z = zoom; val pad = width * SIDE; val head = width * HEAD; val pic = width - 2 * pad; val strip = width * STRIP
+    Box(modifier.size((width * z).dp, (width * TALL * z).dp).drawBehind {
+        val c = FRAME_CORNER * z
+        paper(c.dp.toPx())
     }.semantics(mergeDescendants = true) { contentDescription = (if (ready) "Photo taken ${shot.date}, ${shot.time}" else "Photo still developing") + if (shot.id in s.voices) ", with your voice" else "" }) {
-        Spacer(Modifier.offset((pad * z).dp, (pad * z).dp).size((pic * z).dp).clip(RoundedCornerShape((4 * z).dp)).background(UNDEVELOPED).drawBehind {
+        Spacer(Modifier.offset((pad * z).dp, (head * z).dp).size((pic * z).dp).clipToBounds().background(UNDEVELOPED).drawBehind {
             image?.let { drawImage(it, dstSize = IntSize(ceil(size.width).toInt(), ceil(size.height).toInt()), alpha = picture(p), filterQuality = FilterQuality.High) }
             val w = wash(p); if (w > 0) drawRect(WASH, alpha = w)
         })
-        Box(Modifier.offset(y = ((pad + pic) * z).dp).size((width * z).dp, (strip * z).dp).clearAndSetSemantics {}) {
-            if (shot.id in s.voices) Icon((17 * z).dp, MUTE, 1.8f, *Icons.voice, modifier = Modifier.align(Alignment.CenterEnd).padding(end = (pad * z).dp).graphicsLayer { alpha = 1 - (close?.invoke() ?: 0f).coerceIn(0f, 1f) })
-            if (!ready) Row(Modifier.fillMaxWidth().padding(top = ((top - 2) * z).dp), Arrangement.Center, Alignment.CenterVertically) {
+        Box(Modifier.offset(y = ((head + pic) * z).dp).size((width * z).dp, (strip * z).dp).clearAndSetSemantics {}) {
+            if (shot.id in s.voices) Icon((17 * z).dp, PEN, 1.8f, *Icons.voice, modifier = Modifier.align(Alignment.CenterEnd).padding(end = (pad * z).dp).graphicsLayer { alpha = 1 - close().coerceIn(0f, 1f) })
+            if (!ready) Row(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterVertically) {
                 Spacer(Modifier.size((17 * z).dp).drawBehind {
                     val w = 2.4f * z.dp.toPx(); val r = Size(size.width - w, size.height - w); val o = Offset(w / 2, w / 2)
                     drawArc(Color(0xFFDCDCE1), 0f, 360f, false, o, r, style = Stroke(w)); drawArc(INK, -90f, 360 * p, false, o, r, style = Stroke(w))
                 })
-                Spacer(Modifier.width((8 * z).dp)); BasicText(if (p >= 1f) "Almost there" else left(p), style = style(text * z, INK).copy(fontFeatureSettings = "tnum"))
+                Spacer(Modifier.width((8 * z).dp)); BasicText(if (p >= 1f) "Almost there" else left(p), style = style(width * .078f * z, INK).copy(fontFeatureSettings = "tnum"))
             } else {
-                @Composable fun line(t: String, colour: Color, shown: () -> Float = { 1f }, layer: GraphicsLayerScope.() -> Unit) =
-                    BasicText(t, Modifier.fillMaxWidth().align(Alignment.Center).graphicsLayer(layer), style = style(text * z, colour), color = { colour.copy(alpha = shown()) })
-                val h = strip * z; val c = close
-                if (c != null) line(shot.date, INK, { ((c() - .4f) / .6f).coerceIn(0f, 1f) }) { translationY = (h * (.35f - .5f)).dp.toPx() }
-                line(shot.time, MUTE) { val u = c?.invoke() ?: 0f; translationY = (h * (.48f + .22f * u - .5f)).dp.toPx(); scaleX = 1 - .3f * u; scaleY = scaleX }
+                @Composable fun line(t: String, big: Float, space: Float, at: Float) =
+                    BasicText(t, Modifier.fillMaxWidth().align(Alignment.Center).offset(y = (strip * z * (at - .5f)).dp), style = style(width * z * big, PEN).copy(letterSpacing = space.em, fontFamily = HAND, fontWeight = FontWeight.Normal))
+                line(shot.date, DATE_SIZE, 0f, DATE_AT); line(shot.time, TIME_SIZE, TIME_SPACE, TIME_AT)
             }
         }
     }
 }
 
-private class Lying(val width: Float, val pad: Float, val text: Float, val top: Float, val bottom: Float) { var at: LayoutCoordinates? = null }
+private class Lying(val width: Float) { var at: LayoutCoordinates? = null }
 private class Place(val x: Float, val y: Float, val turn: Float, val scale: Float)
 // where a small Polaroid lies on the screen, tilt and all
 private fun Lying.place(): Place? {
@@ -135,14 +133,14 @@ fun GalleryScreen(s: State, keep: suspend (Shot) -> Unit, play: suspend (Shot, (
         val W = maxWidth.value; val H = maxHeight
         if (s.shots.isEmpty()) Empty(back)
         else if (!cards) LazyColumn(Modifier.fillMaxSize().drawBehind { val from = if (time.firstVisibleItemIndex > 0) 0f else max(0f, (98.dp + top).toPx() - time.firstVisibleItemScrollOffset); drawRect(LINE, Offset(79.dp.toPx(), from), Size(1.dp.toPx(), size.height - from)) }, time, room) {
-            val space = W - 116; val width = min(222f, space * .86f); val pad = min(16f, space * .05f)
+            val space = W - 116; val width = min(222f, space * .86f)
             itemsIndexed(s.shots, { _, x -> x.id }) { i, x ->
                 val day = i == 0 || s.shots[i - 1].whenTaken.toLocalDate() != x.whenTaken.toLocalDate()
                 Box(Modifier.fillMaxWidth().padding(top = if (day && i > 0) 46.dp else 0.dp, bottom = 4.dp)) {
                     if (day) Day(x)
-                    val l = remember(width) { Lying(width, pad, 17f, 15f, 17f) }; lying[x.id] = l
+                    val l = remember(width) { Lying(width) }; lying[x.id] = l
                     val shift = if (day && i > 0) 46 else 0
-                    Print(s, x, width, pad, 17f, 15f, 17f, Modifier.padding(start = 102.dp).graphicsLayer {
+                    Print(s, x, width, Modifier.padding(start = 102.dp).graphicsLayer {
                         val from = time.layoutInfo.visibleItemsInfo.find { it.index == i }?.offset
                         val y = (from ?: 0) + (98 + shift).dp.toPx() + top.toPx()
                         val p = if (s.still) 1f else ((H.toPx() - y - 44.dp.toPx()) / (H.toPx() * .42f)).coerceIn(0f, 1f); val e = 1 - (1 - p).pow(3)
@@ -156,7 +154,7 @@ fun GalleryScreen(s: State, keep: suspend (Shot) -> Unit, play: suspend (Shot, (
             }
         }
         else LazyColumn(Modifier.fillMaxSize(), card, room) {
-            val shelf = W - 40 - 86; val width = min(178f, shelf * .78f); val pad = min(16f, shelf * .05f)
+            val shelf = W - 40 - 86; val width = min(178f, shelf * .78f)
             itemsIndexed(s.shots, { _, x -> x.id }) { _, x ->
                 Row(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp).fillMaxWidth().height(IntrinsicSize.Min).drawBehind {
                     val c = 14.dp.toPx(); shadow(0f, 14f, 24f, -14f, Color(0x382A2A3A), c); shadow(0f, 1f, 2f, 0f, Color(0x0F2A2A3A), c)
@@ -165,8 +163,8 @@ fun GalleryScreen(s: State, keep: suspend (Shot) -> Unit, play: suspend (Shot, (
                         BasicText("${x.whenTaken.dayOfMonth}", style = style(44f, if (x.today) HOT else INK, true, .9f)); Spacer(Modifier.height(7.dp)); BasicText(x.weekday, style = style(15f, MUTE))
                     }
                     Box(Modifier.weight(1f).background(Color(0xFFE6E7EC)).padding(top = 20.dp, bottom = 22.dp), Alignment.Center) {
-                        val l = remember(width) { Lying(width, pad, 16f, 12f, 14f) }; lying[x.id] = l
-                        Print(s, x, width, pad, 16f, 12f, 14f, Modifier.graphicsLayer { alpha = if (up == x) 0f else 1f }.onGloballyPositioned { l.at = it }.clickable(null, null, role = Role.Button) { raise(x) })
+                        val l = remember(width) { Lying(width) }; lying[x.id] = l
+                        Print(s, x, width, Modifier.graphicsLayer { alpha = if (up == x) 0f else 1f }.onGloballyPositioned { l.at = it }.clickable(null, null, role = Role.Button) { raise(x) })
                     }
                 }
             }
@@ -195,14 +193,14 @@ fun GalleryScreen(s: State, keep: suspend (Shot) -> Unit, play: suspend (Shot, (
 
         val x = up; val l = x?.let { lying[it.id] }
         if (x != null && l != null) {
-            val h = l.width - l.pad + l.top + l.bottom + l.text
+            val h = l.width * TALL
             val zoom = min(min(WIDEST, W - 36) / l.width, (H.value - 28 - top.value - 112 - bottom.value) / h)
             val density = LocalDensity.current.density
             Box(Modifier.fillMaxSize().drawBehind { drawRect(VEIL, alpha = lift.value.coerceIn(0f, 1f)) }.clickable(null, null) { lower() }.clearAndSetSemantics {})
             Box(Modifier.fillMaxSize().padding(top = 28.dp + top, bottom = 112.dp + bottom), Alignment.Center) {
                 var middle by remember { mutableStateOf(Offset.Zero) }
                 Box(Modifier.onGloballyPositioned { middle = it.localToRoot(Offset(it.size.width / 2f, it.size.height / 2f)) }) {
-                    Print(s, x, l.width, l.pad, l.text, l.top, l.bottom, Modifier.graphicsLayer {
+                    Print(s, x, l.width, Modifier.graphicsLayer {
                         val t = lift.value; val o = l.place(); if (o == null) { alpha = t; return@graphicsLayer }
                         translationX = (o.x - middle.x) * (1 - t); translationY = (o.y - middle.y) * (1 - t); rotationZ = o.turn * (1 - t)
                         val k = o.scale / (l.width * zoom * density); scaleX = k + (1 - k) * t; scaleY = scaleX
@@ -248,10 +246,9 @@ private fun Day(x: Shot) {
 
 @Composable
 private fun BoxScope.Empty(back: () -> Unit) {
-    Column(Modifier.align(Alignment.Center).width(230.dp).drawBehind {
-        shadow(0f, 22f, 34f, -14f, Color(0x472A2A3A), 8.dp.toPx()); drawRoundRect(Color.White, cornerRadius = CornerRadius(8.dp.toPx()))
-    }.clickable(null, null, role = Role.Button, onClick = back).padding(start = 14.dp, end = 14.dp, top = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(202.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFFF0F0F3)), Alignment.Center) { Icon(44.dp, Color(0xFFA5A5AF), 1.2f, *Icons.camera) }
-        BasicText("Take your first one", Modifier.padding(top = 15.dp, bottom = 17.dp), style = style(17f, MUTE))
+    val w = 230f; val pic = w * (1 - 2 * SIDE)
+    Box(Modifier.align(Alignment.Center).size(w.dp, (w * TALL).dp).drawBehind { paper(FRAME_CORNER.dp.toPx()) }.clickable(null, null, role = Role.Button, onClick = back)) {
+        Box(Modifier.offset((w * SIDE).dp, (w * HEAD).dp).size(pic.dp).background(Color(0xFFE9E9EC)), Alignment.Center) { Icon(44.dp, Color(0xFFA5A5AF), 1.2f, *Icons.camera) }
+        Box(Modifier.align(Alignment.BottomCenter).size(w.dp, (w * STRIP).dp), Alignment.Center) { BasicText("Take your first one", style = style(17f, MUTE)) }
     }
 }
