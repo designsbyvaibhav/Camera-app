@@ -152,7 +152,9 @@ An Android app for taking Polaroid-style photos directly in the app. The Polaroi
 
 The owner decides when these are built. Until they ask for it, show images only: don't change the app and don't make an APK (decided 26 Dec 2026).
 
-Nothing yet. The last list went into 1.15.
+The last list went into 1.15.
+
+- **The save tab (Polaroid or A4 poster) gets almost straight corners (decided 27 Dec 2026):** a radius of 4 instead of 26, in `Choice` in `GalleryScreen.kt`. Polaroids are cut straight, so a very round tab around them looked wrong. The round keys below it stay round.
 
 ## Leaning towards
 
