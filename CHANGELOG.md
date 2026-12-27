@@ -10,6 +10,8 @@ Android doesn't install an older APK over a newer one, and uninstalling removes 
 - A new film, Warm: lighter blue skies, golden yellows, rich reds and its own fine grain, measured from an edit by the owner.
 - Only two films are left: Mono and Warm. Classic, Sunny and Cool are gone. Photos already taken keep their look.
 
+Commit `83e7050`
+
 ## 1.14 (26 Dec 2026)
 
 - While a photo develops, a blue pen draws a line around it. The circle and the time left are gone, and the date and time are there from the start.
