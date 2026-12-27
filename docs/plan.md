@@ -155,6 +155,7 @@ The owner decides when these are built. Until they ask for it, show images only:
 The last list went into 1.15.
 
 - **The save tab (Polaroid or A4 poster) gets almost straight corners (decided 27 Dec 2026):** a radius of 4 instead of 26, in `Choice` in `GalleryScreen.kt`. Polaroids are cut straight, so a very round tab around them looked wrong. The round keys below it stay round.
+- **Voice notes can be 20 seconds instead of 10 (decided 27 Dec 2026):** `VOICE_MOST` in `Settings.kt`; the countdown starts at 0:20. The phone also needs more time to write down what was said: raise the 20 second limit in `listen` in `Hear.kt` to 45, or a full voice could end up without a poster. The words of 20 seconds still fit on the poster. Update the voice note description above when it is built.
 
 ## Leaning towards
 
