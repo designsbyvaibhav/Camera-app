@@ -39,8 +39,8 @@ class ScreensTest {
         val s = State(Store(Files.createTempDirectory("s").toFile())); val now = System.currentTimeMillis(); clock = { now }
         val src = dir?.let { File(it, "in.png") }?.takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
         ages.forEachIndexed { i, a ->
-            val shot = newShot(now - a, 0, FILMS[i % 4].name); val px = IntArray(1080 * 1080) { Color.rgb(200, 150, 90) }
-            src?.getPixels(px, 0, 1080, 0, 0, 1080, 1080); develop(px, 1080, FILMS[i % 4], 1); s.store.add(shot, px); s.shots.add(shot)
+            val shot = newShot(now - a, 0, FILMS[i % FILMS.size].name); val px = IntArray(1080 * 1080) { Color.rgb(200, 150, 90) }
+            src?.getPixels(px, 0, 1080, 0, 0, 1080, 1080); develop(px, 1080, FILMS[i % FILMS.size], 1); s.store.add(shot, px); s.shots.add(shot)
         }
         return s
     }

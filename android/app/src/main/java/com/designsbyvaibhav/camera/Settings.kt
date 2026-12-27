@@ -3,7 +3,7 @@ package com.designsbyvaibhav.camera
 import androidx.compose.ui.graphics.Color
 
 // Everything that is likely to be tuned: colours, sizes, timings and film looks. Sizes are in dp.
-// The numbers match js/settings.js and styles.css of the web version, except that photos here are
+// Most numbers match js/settings.js and styles.css of the web version, except that photos here are
 // sharper and have less grain (decided after trying it on a phone).
 
 const val DEVELOP = 90_000L // how long a photo develops, in ms, from the moment it was taken
@@ -13,19 +13,20 @@ const val QUALITY = 95
 const val SQUARE_AT = .42f // where the photo square sits in the leftover height of the viewfinder
 
 // Colours are 0..255. edge: darkening towards the edges. leak: light in the top left corner, and how
-// much of it. curve: contrast, 0 to 1. The app opens with the first film.
-class Film(val name: String, val sat: Float, val black: FloatArray, val white: FloatArray, val edge: Float, val leak: FloatArray, val leakAlpha: Float = 56 / 255f, val curve: Float = .45f)
+// much of it. curve: contrast, 0 to 1. glow: how far light spills out of bright areas. grain: how strong.
+// table: a film can also be a table of colours (see Warm.kt), which replaces all of these but glow and grain;
+// its grain grows with the brightness. The app opens with the first film.
+class Film(val name: String, val sat: Float, val black: FloatArray, val white: FloatArray, val edge: Float, val leak: FloatArray, val leakAlpha: Float = 56 / 255f, val curve: Float = .45f,
+    val glow: Float = GLOW, val grain: Float = GRAIN, val table: ByteArray? = null)
 
 private fun rgb(r: Int, g: Int, b: Int) = floatArrayOf(r.toFloat(), g.toFloat(), b.toFloat())
 val FILMS = listOf(
     Film("Mono", 0f, rgb(14, 14, 15), rgb(252, 251, 249), .2f, rgb(255, 255, 255), 28 / 255f, .85f),
-    Film("Classic", .86f, rgb(34, 32, 40), rgb(252, 246, 228), .16f, rgb(255, 217, 168)),
-    Film("Sunny", 1.02f, rgb(48, 28, 24), rgb(255, 240, 200), .12f, rgb(255, 217, 168)),
-    Film("Cool", .74f, rgb(26, 38, 54), rgb(236, 246, 244), .16f, rgb(216, 240, 255)),
+    Film("Warm", 1f, rgb(0, 0, 0), rgb(255, 255, 255), 0f, rgb(255, 255, 255), 0f, 0f, glow = 0f, grain = 12f, table = WARM),
 )
 
 const val GLOW = .2f // how far light spills out of bright areas
-const val GRAIN = 9f // film grain, and how many grains fit across the photo
+const val GRAIN = 9f // film grain, unless the film has its own, and how many grains fit across the photo
 const val GRAINS = 1080
 const val FINE = 4f // very fine noise, in the saved photo only
 const val GRAIN_MOVES = 80L // the grain in the viewfinder moves every so many ms

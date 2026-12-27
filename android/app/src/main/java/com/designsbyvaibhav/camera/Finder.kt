@@ -47,7 +47,7 @@ class Finder(private val onFirstFrame: () -> Unit) : TextureView.SurfaceTextureL
 
     private lateinit var camera: Program; private lateinit var shrink: Program; private lateinit var look: Program
     private val scene = Target(); private val low = Target(); private val small = Target(); private val dot = Target(); private val glow = Target(); private val spare = Target()
-    private var noise = 0; private var shiftX = 0f; private var shiftY = 0f; private var shiftAt = 0L
+    private var noise = 0; private var table = 0; private var shiftX = 0f; private var shiftY = 0f; private var shiftAt = 0L
     private val quad = floats(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)
 
     init { gl.post { guard { setUp() } } }
@@ -64,7 +64,7 @@ class Finder(private val onFirstFrame: () -> Unit) : TextureView.SurfaceTextureL
         idle = EGL14.eglCreatePbufferSurface(display, config, intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE), 0)
         current(idle)
         camera = Program(Shaders.CAMERA); shrink = Program(Shaders.SHRINK); look = Program(Shaders.FILM)
-        val t = IntArray(2); GLES20.glGenTextures(2, t, 0); camTex = t[0]; noise = t[1]
+        val t = IntArray(3); GLES20.glGenTextures(3, t, 0); camTex = t[0]; noise = t[1]; table = t[2]
         GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, camTex); filter(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_CLAMP_TO_EDGE)
         val b = ByteBuffer.allocateDirect(512 * 512)
         repeat(512 * 512) { b.put(((Random.nextFloat() + Random.nextFloat() + Random.nextFloat()) / 3 * 255).toInt().toByte()) }
@@ -72,6 +72,17 @@ class Finder(private val onFirstFrame: () -> Unit) : TextureView.SurfaceTextureL
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, noise); filter(GLES20.GL_TEXTURE_2D, GLES20.GL_REPEAT)
         GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1)
         GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_LUMINANCE, 512, 512, 0, GLES20.GL_LUMINANCE, GLES20.GL_UNSIGNED_BYTE, b)
+        // only one film has a table; a second one would need its own texture
+        FILMS.firstNotNullOfOrNull { it.table }?.let {
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, table); filter(GLES20.GL_TEXTURE_2D, GLES20.GL_CLAMP_TO_EDGE)
+            GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGB, STEPS * STEPS, STEPS, 0, GLES20.GL_RGB, GLES20.GL_UNSIGNED_BYTE, sideBySide(it))
+        }
+    }
+
+    // from one square of red and green per step of blue below each other, to next to each other
+    private fun sideBySide(t: ByteArray) = ByteBuffer.allocateDirect(t.size).apply {
+        for (g in 0 until STEPS) for (b in 0 until STEPS) put(t, (b * STEPS + g) * STEPS * 3, STEPS * 3)
+        position(0)
     }
 
     private fun current(s: EGLSurface) = check(EGL14.eglMakeCurrent(display, s, s, context)) { "EGL ${EGL14.eglGetError()}" }
@@ -123,7 +134,8 @@ class Finder(private val onFirstFrame: () -> Unit) : TextureView.SurfaceTextureL
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0); GLES20.glViewport(0, 0, W, H); look.use()
         scene.bind(0); glow.bind(1)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE2); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, noise)
-        for ((i, k) in arrayOf("scene", "glow", "noise").withIndex()) GLES20.glUniform1i(look[k], i)
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE3); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, table)
+        for ((i, k) in arrayOf("scene", "glow", "noise", "table").withIndex()) GLES20.glUniform1i(look[k], i)
         GLES20.glUniform4f(look["box"], s.x / W, s.y / H, s.w / W, s.h / H)
         val now = SystemClock.uptimeMillis()
         if (!still && now - shiftAt > GRAIN_MOVES) { shiftAt = now; shiftX = Random.nextFloat(); shiftY = Random.nextFloat() }
@@ -132,7 +144,8 @@ class Finder(private val onFirstFrame: () -> Unit) : TextureView.SurfaceTextureL
         fun colours(name: String, f: (Film) -> FloatArray) = GLES20.glUniform3fv(look[name], 2, FloatArray(6) { f(two[it / 3])[it % 3] / 255 }, 0)
         colours("blacks") { it.black }; colours("whites") { it.white }; colours("leaks") { it.leak }
         GLES20.glUniform4fv(look["look"], 2, two.flatMap { listOf(it.sat, it.edge, it.leakAlpha, it.curve) }.toFloatArray(), 0)
-        GLES20.glUniform1f(look["lens"], GLOW); GLES20.glUniform2f(look["grain"], GRAIN / 255, GRAINS / 512f)
+        GLES20.glUniform3fv(look["own"], 2, two.flatMap { listOf(if (it.table != null) 1f else 0f, it.glow, it.grain / 255) }.toFloatArray(), 0)
+        GLES20.glUniform1f(look["grains"], GRAINS / 512f)
         paint()
         val shown = EGL14.eglSwapBuffers(display, out)
         current(idle)

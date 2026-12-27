@@ -102,6 +102,21 @@ class RulesTest {
         assertEquals("clock moved back", 1f, developed(s, s.t - 10 * DEVELOP), 0f); assertEquals(1f, developed(s, s.t + 3_600_000), 0f)
     }
 
+    @Test fun `there are two films, and Warm has the colours that were measured`() {
+        assertEquals(listOf("Mono", "Warm"), FILMS.map { it.name }); val warm = FILMS[1]
+        val cube = File("../../docs/warm.cube").readLines().filter { it.isNotEmpty() && it[0].isDigit() }.map { l -> l.split(" ").map { it.toFloat() * 255 } }
+        assertEquals(STEPS * STEPS * STEPS, cube.size)
+        // every colour of the table, and the ones halfway between two
+        val px = IntArray(64 * 64); for (i in cube.indices) px[i] = Color.rgb((i % 13 * 21.25f + .5f).toInt(), (i / 13 % 13 * 21.25f + .5f).toInt(), (i / 169 * 21.25f + .5f).toInt())
+        develop(px, 64, warm, 1, 0f, 0f)
+        for (i in cube.indices) { val p = px[i]; for ((c, v) in listOf(Color.red(p), Color.green(p), Color.blue(p)).withIndex()) assertTrue("$i: $v, not ${cube[i][c]}", abs(v - cube[i][c]) <= 2.6f) }
+        // no darker edges, no glow, no light in the corner: one colour stays one colour
+        val flat = IntArray(64 * 64) { Color.rgb(10, 53, 180) }; develop(flat, 64, warm, 1, 0f, 0f); assertEquals(1, flat.toSet().size)
+        // grain grows with the brightness, as in that edit: about 4 at full white
+        fun grainOf(v: Int): Double { val g = IntArray(1220 * 1220) { Color.rgb(v, v, v) }; develop(g, 1220, warm, 1); val l = g.map { Color.green(it).toDouble() }; val m = l.average(); return kotlin.math.sqrt(l.sumOf { (it - m) * (it - m) } / l.size) / (m / 255) }
+        val dark = grainOf(60); val bright = grainOf(170); println("GRAIN $dark $bright"); assertEquals(4.0, dark, .5); assertEquals(4.0, bright, .5)
+    }
+
     // For looking at the films: every picture in <shots>/try goes through every film
     @Test fun films() {
         val dir = File(System.getProperty("shots") ?: return, "try")
@@ -112,13 +127,13 @@ class RulesTest {
         }
     }
 
-    @Test fun `a full size photo keeps its detail`() {
+    @Test fun `a full size photo keeps its detail`() { for (film in FILMS) {
         val px = IntArray(PHOTO * PHOTO) { if (it % PHOTO / 2 % 2 == 0) Color.rgb(90, 90, 90) else Color.rgb(170, 170, 170) }
-        val t0 = System.nanoTime(); develop(px, PHOTO, FILMS[0], 1); println("TOOK ${(System.nanoTime() - t0) / 1_000_000} ms")
+        val t0 = System.nanoTime(); develop(px, PHOTO, film, 1); println("TOOK ${film.name} ${(System.nanoTime() - t0) / 1_000_000} ms")
         val y = PHOTO / 2; fun line(from: Int) = (from until PHOTO step 4).map { Color.green(px[y * PHOTO + it]) }.average()
         assertTrue("fine lines are still there", line(2) - line(0) > 60)
-        val s = Store(root()); val shot = newShot(1000, 0, "Classic"); s.add(shot, px); assertEquals(PHOTO, BitmapFactory.decodeFile(s.file(shot).path).width)
-    }
+        val s = Store(root()); val shot = newShot(1000, 0, film.name); s.add(shot, px); assertEquals(PHOTO, BitmapFactory.decodeFile(s.file(shot).path).width)
+    } }
 
     @Test fun `a photo only reaches the phone's gallery when it is saved, and stays in the app`() {
         val c = RuntimeEnvironment.getApplication(); val pictures = ArrayList<ContentValues>()
