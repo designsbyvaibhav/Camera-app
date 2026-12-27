@@ -144,7 +144,14 @@ An Android app for taking Polaroid-style photos directly in the app. The Polaroi
 
 The owner decides when these are built. Until they ask for it, show images only: don't change the app and don't make an APK (decided 26 Dec 2026).
 
-Nothing yet. The last list went into 1.14.
+The last list went into 1.14.
+
+- **Only two films: Mono and Warm (decided 27 Dec 2026).** Classic, Sunny and Cool go. The app still opens with Mono, which doesn't change. Photos already taken keep the look they were taken with.
+- **Warm** copies the owner's own edit of a temple photo at full strength (Snapseed: brightness +21, contrast +10, saturation +31, ambiance +20, shadows +35, warmth +18, then film KG1 200 with grain +25).
+  - **Colours:** the table in `warm.cube` (13 x 13 x 13), measured by comparing the original with the edit. It holds both Snapseed steps. Blend between its points, in the viewfinder and in the saved photo.
+  - **Nothing else from the other films:** no glow, no darker edges, no corner light, no S-curve.
+  - **Grain:** its own, stronger in bright areas. Its spread (standard deviation) is about 4 out of 255 times the brightness (0 to 1), at 1220 pixels across.
+  - **Still a guess:** greens, as there were hardly any in that photo. Check leaves, grass and faces on a phone.
 
 ## Leaning towards
 
