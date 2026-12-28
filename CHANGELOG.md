@@ -10,6 +10,8 @@ Android doesn't install an older APK over a newer one, and uninstalling removes 
 - Voice notes can be 20 seconds long instead of 10. The phone also gets more time to write down what was said.
 - The choice between Polaroid and A4 poster has almost straight corners, like the Polaroids.
 
+Commit `c40a8ac`
+
 ## 1.15 (27 Dec 2026)
 
 - A new film, Warm: lighter blue skies, golden yellows, rich reds and its own fine grain, measured from an edit by the owner.
