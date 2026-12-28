@@ -37,7 +37,8 @@ const val HINT_SIZE = 12
 const val VOICE_HOLD = 350L // held this long, it is no longer a tap
 const val VOICE_AFTER = 150L // recording starts this long after the click
 const val VOICE_LEAST = 700L // anything shorter was a slow tap, not a voice
-const val VOICE_MOST = 10 // in seconds
+const val VOICE_MOST = 20 // in seconds
+const val HEAR_MOST = 45_000L // the phone gets this long to write down what was said; it can take as long as the voice itself
 const val VOICE_BEAT = 60L // a new wave line every so many ms
 const val VOICE_OPEN = 750 // the shutter turning red, growing to both sides, and then showing the waves
 const val VOICE_CLOSE = 500 // and back
@@ -62,6 +63,7 @@ const val PLAYER_AT = TALL + .015f // the middle of the player, from the top
 const val SWING = .012f // from the top of the wave to the bottom: a gentle one
 const val PEN_WIDTH = .0031f // the lines of the player, as heavy as those of the date
 const val FRAME_CORNER = .8f // cut straight
+const val TAB_CORNER = 4f // the choice between Polaroid and poster: almost straight, to go with them
 
 const val WIDEST = 620f // the widest a Polaroid gets up close
 

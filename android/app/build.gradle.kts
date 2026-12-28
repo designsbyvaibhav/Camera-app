@@ -16,8 +16,8 @@ android {
         applicationId = "com.designsbyvaibhav.camera"
         minSdk = 29
         targetSdk = 35
-        versionCode = 18
-        versionName = "1.15"
+        versionCode = 19
+        versionName = "1.16"
     }
     signingConfigs {
         if (key.isNotEmpty()) create("release") {

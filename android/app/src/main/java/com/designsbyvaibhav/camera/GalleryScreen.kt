@@ -143,7 +143,7 @@ private fun PlayKey(playing: Playing, modifier: Modifier, press: () -> Unit) = P
 private fun Choice(s: State, x: Shot, words: String, modifier: Modifier, polaroid: () -> Unit, poster: () -> Unit) {
     var shown by remember { mutableStateOf(false) }; val a by animateFloatAsState(if (shown) 1f else 0f, tween(if (s.still) 0 else 180)); LaunchedEffect(Unit) { shown = true }
     Row(modifier.graphicsLayer { alpha = a; scaleX = .92f + .08f * a; scaleY = scaleX; transformOrigin = TransformOrigin(.88f, 1f); compositingStrategy = CompositingStrategy.ModulateAlpha }.drawBehind {
-        val c = 26.dp.toPx(); shadow(0f, 18f, 40f, -8f, Color(0x6B3C405A), c); shadow(0f, 2f, 6f, 0f, Color(0x293C405A), c)
+        val c = TAB_CORNER.dp.toPx(); shadow(0f, 18f, 40f, -8f, Color(0x6B3C405A), c); shadow(0f, 2f, 6f, 0f, Color(0x293C405A), c)
         drawRoundRect(Brush.verticalGradient(listOf(Color(0xFFFBFBFD), Color(0xFFE9EAF0))), cornerRadius = CornerRadius(c))
     }.clickable(null, null) {}.padding(8.dp)) {
         @Composable fun one(what: String, says: String, pick: () -> Unit, look: @Composable () -> Unit) = Column(Modifier.clickable(null, null, role = Role.Button, onClick = pick).clearAndSetSemantics { contentDescription = says; role = Role.Button; onClick { pick(); true } }.padding(14.dp, 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {

@@ -5,6 +5,11 @@ Every version of the Android app, newest first. Add an entry with every new vers
 To go back to an older version, build its commit with a higher `versionCode` and install it as an update.
 Android doesn't install an older APK over a newer one, and uninstalling removes the photos in the app.
 
+## 1.16 (28 Dec 2026)
+
+- Voice notes can be 20 seconds long instead of 10. The phone also gets more time to write down what was said.
+- The choice between Polaroid and A4 poster has almost straight corners, like the Polaroids.
+
 ## 1.15 (27 Dec 2026)
 
 - A new film, Warm: lighter blue skies, golden yellows, rich reds and its own fine grain, measured from an edit by the owner.

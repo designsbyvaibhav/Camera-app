@@ -78,7 +78,7 @@ private suspend fun listen(c: Context, sound: File): String? {
             val i = ask(tongue).putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, from).putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
                 .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, RATE).putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
             if (whole) i.putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE)
-            val (parts, error) = withTimeoutOrNull(20_000) { answer(r, i) } ?: (emptyList<String>() to SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
+            val (parts, error) = withTimeoutOrNull(HEAR_MOST) { answer(r, i) } ?: (emptyList<String>() to SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
             tidy(parts)?.let { return it }
             if (error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE) { r.triggerModelDownload(ask(tongue)); return null }
             r.cancel()
