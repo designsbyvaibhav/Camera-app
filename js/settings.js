@@ -1,51 +1,51 @@
-// Everything about behaviour that is likely to be tuned. Colours and sizes are in :root in styles.css.
+// Everything about behaviour that is likely to be tuned. Colours, sizes and the proportions of a Polaroid
+// are in :root in styles.css. Most numbers are the same as in Settings.kt of the Android app.
+import { WARM } from './warm.js';
 
 // how long a photo takes to develop, in ms, counted from the moment it was taken
-export const DEVELOP = 120000;
+export const DEVELOP = 90000;
 
-// every photo is saved at this size, whatever the phone
-export const PHOTO = { size: 1080, quality: .88, grain: 12 };
+// photos are saved at up to this size, and never enlarged beyond what the camera saw, unless that is less than `least`
+export const PHOTO = { most: 1440, least: 1080, quality: .92, fine: 4 };
 
-// each film: saturation, faded blacks, tinted whites, edge darkening, light leak in the top left corner
+// Each film: saturation, faded blacks, tinted whites, edge darkening, light leak in the top left corner,
+// contrast (0 to 1), how far light spills out of bright areas, and grain. A film can also be a table of
+// colours (js/warm.js), which replaces all of these but glow and grain; its grain grows with the brightness.
+// The app opens with the first film.
 export const FILMS = {
-  Classic: { sat: .86, black: [34, 32, 40], white: [252, 246, 228], edge: .16, leak: '#ffd9a838' },
-  Sunny: { sat: 1.02, black: [48, 28, 24], white: [255, 240, 200], edge: .12, leak: '#ffd9a838' },
-  Cool: { sat: .74, black: [26, 38, 54], white: [236, 246, 244], edge: .16, leak: '#d8f0ff38' },
-  Mono: { sat: 0, black: [32, 31, 33], white: [246, 245, 242], edge: .2, leak: '#ffffff30' },
+  Mono: { sat: 0, black: [14, 14, 15], white: [252, 251, 249], edge: .2, leak: '#ffffff1c', curve: .85, glow: .2, grain: 9 },
+  Warm: { table: WARM, glow: 0, grain: 12 },
 };
-export const S_CURVE = .45;
 
-// A simple plastic lens, before the film look and the grain. Like grain, it is part of a photo for good.
-// soft: how much of the fine detail is blurred (0 to 1); detail: how small the blur is, in lines across
-// the photo; glow: how far light spills out of bright areas (0 to 1).
-// The viewfinder is painted at fewer pixels, which softens it already, so it needs its own numbers to
-// look the same as the photo. A test checks that they match.
-export const LENS = { photo: { soft: .9, detail: 300 }, finder: { soft: .6, detail: 300 }, glow: .4 };
-
-// Film grain, on top of the looks above. It becomes part of every photo for good, so a new strength
-// only counts for photos taken after it. The viewfinder is shown smaller than the photo is saved, so it
-// has its own number to look equally strong; there the grain moves every so many ms.
-export const GRAIN = { photo: 26, finder: 20, moves: 80 };
+// Film grain becomes part of every photo for good. grains: how many fit across a photo. The viewfinder is
+// painted smaller than the photo is saved, so its grain is made this much stronger to look equally strong;
+// there it moves every so many ms.
+export const GRAIN = { grains: 1080, finder: 1.05, moves: 80 };
 
 // where the photo square sits in the leftover height of the viewfinder
 export const SQUARE_AT = .42;
 // the viewfinder is painted at about this many pixels, and at most once per this many ms
 export const FINDER = { pixels: 300000, every: 30 };
 
+// Holding the shutter takes the photo and records a voice with it. hold: held this long, it is no longer a tap;
+// after: recording starts this long after the click; least: anything shorter was a slow tap; beat: a new wave
+// line every so many ms; all in ms. most: in seconds. hear: how long the device gets to write down what was said.
+export const VOICE = { hold: 350, after: 150, least: 700, most: 20, beat: 60, hear: 45000 };
+export const WORDS_MOST = 500;
+
 export const ZOOM = { levels: [1, 1.25, 1.5, 2, 2.5, 3], glide: 200, repeat: 340 };
 export const SWIPE = { confirm: 44, settle: 220 };
 export const NAME_SHOWS = 1100;
-export const TOAST_SHOWS = 4200;
+export const NOTE_SHOWS = 2800; // how long a message stays once it is written
 export const FLY = { delay: 110, duration: 560 };
 
-// tapping a Polaroid in the gallery: how long it takes to come up and to go back,
-// and the widest it gets, in px (the space around it is on #big in styles.css)
-export const LIFT = { up: 460, down: 360, widest: 620 };
+// tapping a Polaroid in the gallery: how long it takes to come up and to go back
+export const LIFT = { up: 460, down: 360 };
 
-// a copy saved to the phone: the timeline's Polaroid, in px at that size, then enlarged so the
-// picture keeps all its pixels
-export const COPY = { picture: 195, side: 13.5, strip: 49, text: 17, corner: 4, quality: .92 };
+// a poster is A4 with 300 dots per inch
+export const A4 = 2480;
+export const QUALITY = .92;
 
-// the casual look of the timeline: resting tilt in degrees and sideways offset in px
-export const TILTS = [-3, 2.5, -1.5, 3.5, -4, 2, -2.5, 3];
-export const OFFSETS = [4, 26, 0, 18, 30, 6, 22, 10];
+// the casual look of the timeline: resting tilt in degrees and how much lower each one lies, in px
+export const TILTS = [-1.5, 2.5, .8, -3, 2, -1, 3];
+export const DROPS = [0, 2, -2, 1, 3, -1, 2];

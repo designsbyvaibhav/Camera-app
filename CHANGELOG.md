@@ -5,6 +5,17 @@ Every version of the Android app, newest first. Add an entry with every new vers
 To go back to an older version, build its commit with a higher `versionCode` and install it as an update.
 Android doesn't install an older APK over a newer one, and uninstalling removes the photos in the app.
 
+## Web version (28 Dec 2026)
+
+The web version caught up with the Android app, 1.1 to 1.16:
+
+- Two films, Mono and Warm. Photos already taken keep the look they were taken with.
+- Voice notes of up to 20 seconds, with the red shutter, and the player on the Polaroid.
+- The new Polaroids with handwriting, the timeline in rows of four, full-width Cards, the pen line while a photo
+  develops (1.5 minutes), handwritten messages, and the save tab with almost straight corners.
+- Sharper photos: up to 1440 x 1440 instead of 1080 x 1080.
+- The A4 poster, but only in browsers that can write down speech on the device itself. Phones can't yet.
+
 ## 1.16 (28 Dec 2026)
 
 - Voice notes can be 20 seconds long instead of 10. The phone also gets more time to write down what was said.

@@ -1,10 +1,11 @@
 // Lets the app open instantly and without internet. It only keeps copies of the app's own files;
-// photos are in IndexedDB (js/store.js) and are never touched here.
+// photos and voices are in IndexedDB (js/store.js) and are never touched here.
 const CACHE = 'app';
 const FILES = ['./', 'styles.css', 'manifest.webmanifest', 'icons/icon-192.png',
-  ...['app', 'camera', 'film', 'gallery', 'keep', 'settings', 'store', 'toast'].map(f => `js/${f}.js`),
+  ...['app', 'camera', 'film', 'gallery', 'hear', 'keep', 'pen', 'settings', 'store', 'toast', 'voice', 'warm'].map(f => `js/${f}.js`),
   ...[400, 500, 600].map(w => `fonts/inter-latin-${w}-normal.woff2`),
-  ...[500, 600].map(w => `fonts/barlow-condensed-latin-${w}-normal.woff2`)];
+  ...[500, 600].map(w => `fonts/barlow-condensed-latin-${w}-normal.woff2`),
+  ...['handwriting', 'instrument-sans-500', 'instrument-sans-600'].map(f => `fonts/${f}.woff2`)];
 
 self.addEventListener('install', e => {
   self.skipWaiting();

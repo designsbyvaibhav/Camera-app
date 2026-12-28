@@ -149,6 +149,15 @@ An Android app for taking Polaroid-style photos directly in the app. The Polaroi
 - **Messages (Android, 26 Dec 2026):** short, handwritten at the top of the screen, and written out stroke by stroke as if someone writes them there. Red ink when something needs attention, blue for good news. Two lines at most. When the phone is set to skip animations they appear at once.
 - **App icon:** a plain white Polaroid frame on red. It stays the same; Android can't show progress on it.
 
+## Web version (28 Dec 2026)
+
+**The web version now looks and works like the Android app (decided 28 Dec 2026).** Where the text above says that something is only on Android, or that the web version keeps its own, that is history: the films, voice notes, Polaroids, timeline, Cards, developing line, messages, save tab and poster are the same in both. What still differs:
+
+- Photos are up to 1440 x 1440, from the browser's camera picture (Android: 2160).
+- Saved copies go to the phone's downloads, or through the share sheet on an iPhone.
+- The poster is only offered where the browser writes down speech on the device itself (Chrome on a computer). Sound is never sent to a server for it. Phones are not asked, because asking a browser without it can crash the page.
+- Voices and their words have their own databases in the browser, so the one with the photos never had to change.
+
 ## Waiting for the next version
 
 The owner decides when these are built. Until they ask for it, show images only: don't change the app and don't make an APK (decided 26 Dec 2026).

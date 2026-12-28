@@ -28,9 +28,16 @@ const launch = async (opts = {}, dir) => {
   const errors = []; p.on('pageerror', e => errors.push(e)); p.on('console', m => { if (m.type() === 'error') errors.push(m.text()) });
   // headless Chromium can't show the question, so answer it the way a refusal does
   if (opts.deny) await p.addInitScript(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Permission denied', 'NotAllowedError') } });
+  // this Chromium has no speech service, and crashes when it is asked about it
+  await p.addInitScript(() => { delete window.SpeechRecognition?.available; delete window.webkitSpeechRecognition?.available });
+  if (opts.init) await p.addInitScript(opts.init);
   await p.goto(URL_);
   return { c, p, dir, errors };
 };
+// a finger on the shutter for so many ms
+const holdShutter = async (p, ms) => { const b = await p.locator('#shut').boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.waitForTimeout(ms); await p.mouse.up() };
+const voices = p => p.evaluate(async () => { const s = await import('./js/store.js'); return (await s.all('voices')).map(v => ({ id: v.id, size: v.blob.size })) });
+const BOTH = { permissions: ['camera', 'microphone'] };
 const ready = p => p.waitForFunction(() => document.getElementById('scene').width > 300);
 const stored = p => p.evaluate(async () => {
   const s = await import('./js/store.js'), all = await s.all();
@@ -44,7 +51,7 @@ describe('app', { concurrency: 3 }, () => {
 
 test('opens on the camera, shows the film name once, gallery starts with one empty Polaroid', async () => {
   const { c, p, errors } = await launch(); await ready(p);
-  assert.equal(await p.textContent('#name'), 'Classic');
+  assert.equal(await p.textContent('#name'), 'Mono');
   await p.waitForFunction(() => !document.querySelector('#name.on'));
   await p.click('#open');
   await p.waitForSelector('#empty'); assert.ok(!await p.isVisible('#views'));
@@ -64,7 +71,7 @@ test('several quick shots are all saved as 1080 squares and survive a restart', 
   ({ c, p } = await launch({}, dir)); await ready(p);
   assert.equal((await stored(p)).length, 5);
   await p.click('#open'); assert.equal(await p.locator('#list .print').count(), 5);
-  assert.equal(await p.locator('#list .day').count(), 1);
+  assert.deepEqual(await p.locator('#list h2').allTextContents(), ['Today']);
   await c.close();
 });
 
@@ -80,16 +87,16 @@ test('a photo is kept when the page goes away in the same moment as the press', 
 
 test('films: swipe left for next, right for previous, short swipes do nothing, stops at the ends', async () => {
   const { c, p } = await launch(); await ready(p);
-  await swipe(p, 100); assert.equal(await film(p), 'Classic');
-  await swipe(p, -40); assert.equal(await film(p), 'Classic');
-  for (const f of ['Sunny', 'Cool', 'Mono', 'Mono']) { await swipe(p, -100); assert.equal(await film(p), f) }
+  assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('[name=film]')].map(f => f.value)), ['Mono', 'Warm']);
+  await swipe(p, 100); assert.equal(await film(p), 'Mono');
+  await swipe(p, -40); assert.equal(await film(p), 'Mono');
+  for (const f of ['Warm', 'Warm']) { await swipe(p, -100); assert.equal(await film(p), f) }
   await p.click('#shut'); await p.waitForTimeout(200);
-  assert.equal((await stored(p))[0].film, 'Mono');
-  await swipe(p, 100); assert.equal(await film(p), 'Cool');
+  assert.equal((await stored(p))[0].film, 'Warm');
   // the shutter works while the new film is still sliding in, and uses it
   await p.mouse.move(195, 250); await p.mouse.down(); await p.mouse.move(295, 250); await p.mouse.up();
   await p.evaluate(() => document.getElementById('shut').click()); await p.waitForTimeout(300);
-  assert.equal((await stored(p)).sort((a, b) => b.t - a.t)[0].film, 'Sunny');
+  assert.equal((await stored(p)).sort((a, b) => b.t - a.t)[0].film, 'Mono');
   await c.close();
 });
 
@@ -107,23 +114,25 @@ test('developing is counted from the shot, also while the app is closed', async 
   await p.evaluate(async () => {
     const s = await import('./js/store.js'), cv = document.createElement('canvas'); cv.width = cv.height = 8;
     const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg'));
-    for (const [id, ago] of [['a', 0], ['b', 65], ['c', 100], ['d', 113], ['e', 3600]]) await s.add({ id, t: Date.now() - ago * 1000, film: 'Classic', offset: 0, blob });
+    for (const [id, ago] of [['a', 3], ['b', 63], ['c', 83], ['d', 95], ['e', 3600]]) await s.add({ id, t: Date.now() - ago * 1000, film: 'Classic', offset: 0, blob });
   });
   await p.reload(); await ready(p); await p.click('#open');
-  const t = await p.locator('#list .ink').allTextContents();
-  assert.deepEqual([t[0], t[1], t[3]], ['2 min left', '60 sec left', 'Almost there']); assert.match(t[2], /^20 sec left$/); assert.match(t[4], /^\d+:\d\d [ap]m$/);
-  await p.waitForTimeout(9000);
-  assert.equal(await p.locator('#list .dev').count(), 3);
-  assert.match((await p.locator('#list .ink').allTextContents())[3], /^\d+:\d\d [ap]m$/);
-  await p.waitForTimeout(100); await p.locator('#v-cards').check({ force: true });
-  assert.equal(await p.locator('#cards .dev').count(), 3); assert.equal(await p.locator('#cards .card').count(), 5);
+  const alts = await p.locator('#list img').evaluateAll(a => a.map(i => i.alt));
+  assert.deepEqual(alts.map(a => a === 'Photo still developing'), [true, true, true, false, false]); assert.match(alts[4], /^Photo taken \d+ \w+ \d{4}, \d+:\d\d [ap]m$/);
+  // the pen is as far around the photo as it has developed
+  const pen = () => p.locator('#list .dev .around path:last-child').evaluateAll(a => a.map(e => 100 - parseFloat(getComputedStyle(e).strokeDashoffset)));
+  const at = await pen(); [5, 65, 85].forEach((sec, i) => assert.ok(Math.abs(at[i] - sec / .9) < 7, String(at)));
+  await p.waitForTimeout(7000);
+  assert.equal(await p.locator('#list .dev').count(), 2);
+  await p.locator('#v-cards').check({ force: true });
+  assert.equal(await p.locator('#cards .dev').count(), 2); assert.equal(await p.locator('#cards .print').count(), 5);
   await c.close();
 });
 
 test('camera refused: says so, and the shutter saves nothing', async () => {
   const { c, p } = await launch({ deny: true });
   await p.waitForSelector('#toast.on');
-  assert.match(await p.textContent('#toast'), /camera is off/i);
+  assert.match(await p.textContent('#toast'), /allow the camera/i);
   await p.click('#shut'); await p.waitForTimeout(200);
   assert.equal((await stored(p)).length, 0);
   await c.close();
@@ -133,7 +142,7 @@ test('a failed save is kept and tried again', async () => {
   const { c, p } = await launch(); await ready(p);
   await p.evaluate(() => { const o = IDBObjectStore.prototype.add; let n = 0; IDBObjectStore.prototype.add = function (x) { if (!n++) throw new DOMException('full', 'QuotaExceededError'); return o.call(this, x) }; document.getElementById('shut').click() });
   await p.waitForSelector('#toast.on'); await p.waitForTimeout(5500);
-  assert.equal((await stored(p)).length, 1);
+  assert.equal((await stored(p)).length, 1); assert.doesNotMatch(await p.textContent('#toast'), /undefined/);
   await c.close();
 });
 
@@ -152,72 +161,174 @@ for (const [name, w, h] of [['tall phone', 360, 900], ['short phone', 360, 560],
     assert.ok(Math.abs(s.y - f.y - (f.h - s.h) * .42) < 1);
     assert.deepEqual(await p.evaluate(() => { const r = document.getElementById('phone').getBoundingClientRect(); return [r.x, r.y, r.width, r.height] }), [0, 0, w, h], 'fills the screen edge to edge');
     await p.click('#shut'); await p.waitForTimeout(200);
-    assert.deepEqual((await stored(p)).map(x => [x.w, x.h]), [[1080, 1080]]);
+    const [x] = await stored(p); assert.equal(x.w, x.h); assert.ok(x.w >= 1080 && x.w <= 1440, String(x.w));
     await c.close();
   });
 
 test('grain is about as strong in the photo as in the viewfinder', async () => {
   const { c, p } = await launch(); await ready(p);
-  const r = await p.evaluate(async () => {
-    const { expose, paint, bake } = await import('./js/film.js'), { GRAIN, LENS } = await import('./js/settings.js');
+  const all = await p.evaluate(async () => {
+    const { expose, paint, bake } = await import('./js/film.js'), { GRAIN, FILMS } = await import('./js/settings.js');
     const grey = document.createElement('canvas'); grey.width = grey.height = 1080;
     const g = grey.getContext('2d'); g.fillStyle = '#808080'; g.fillRect(0, 0, 1080, 1080);
     // both at the size they are seen on a phone, spread of brightness in a small flat patch
     const spread = (el, n) => {
-      const v = document.createElement('canvas'); v.width = v.height = n; const x = v.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(el, 0, 0, n, n);
+      const v = document.createElement('canvas'); v.width = v.height = 1080; const x = v.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(el, 0, 0, n, n);
       const d = x.getImageData(n * .5, n * .5, 60, 60).data, a = []; for (let i = 0; i < d.length; i += 4) a.push(d[i + 1]);
       const m = a.reduce((s, z) => s + z) / a.length; return Math.sqrt(a.reduce((s, z) => s + (z - m) ** 2, 0) / a.length);
     };
-    const f = document.createElement('canvas'); paint(f, expose([grey, 0, 0, 1080, 1080], 424, 424, LENS.finder), 'Classic', { amount: GRAIN.finder, clump: 1, from: 5 });
-    const t = performance.now(), photo = await createImageBitmap(bake([grey, 0, 0, 1080, 1080], 'Classic'));
-    return { finder: spread(f, 930), photo: spread(photo, 525), bake: performance.now() - t };
+    const out = {};
+    for (const k in FILMS) {
+      const f = document.createElement('canvas'); paint(f, expose([grey, 0, 0, 1080, 1080], 424, 424, k), k, { amount: FILMS[k].grain * GRAIN.finder, clump: 1, from: 5 });
+      out[k] = { finder: spread(f, 930), photo: spread(await createImageBitmap(bake([grey, 0, 0, 1080, 1080], k)), 930) };
+    }
+    return out;
   });
-  assert.ok(r.photo > 4, 'visible'); assert.ok(Math.abs(r.finder / r.photo - 1) < .25, 'alike');
+  for (const k in all) { const r = all[k]; assert.ok(r.photo > 1.5, k + ' visible ' + r.photo); assert.ok(Math.abs(r.finder / r.photo - 1) < .25, `${k} alike: ${JSON.stringify(r)}`) }
   await c.close();
 });
 
-test('the lens softens edges and lets bright areas glow, without shifting the picture', async () => {
+test('Warm turns colours into those that were measured, the same as in the Android app', async () => {
+  const cube = (await readFile(new URL('../docs/warm.cube', import.meta.url), 'utf8')).split('\n').filter(l => /^[\d.]+ /.test(l)).map(l => l.split(' ').map(v => Math.round(v * 255)));
+  const kt = (await readFile(new URL('../android/app/src/main/java/com/designsbyvaibhav/camera/Warm.kt', import.meta.url), 'utf8')).matchAll(/"([A-Za-z0-9+/=]+)"/g);
+  const { WARM } = await import('../js/warm.js');
+  assert.equal(WARM.length, 13 ** 3 * 3); assert.deepEqual(Buffer.from(WARM), Buffer.from([...kt].map(m => m[1]).join(''), 'base64'));
+  assert.ok(cube.flat().every((v, i) => Math.abs(v - WARM[i]) <= 1));
   const { c, p } = await launch(); await ready(p);
-  const r = await p.evaluate(async () => {
-    const { bake } = await import('./js/film.js'), { LENS } = await import('./js/settings.js');
-    const half = document.createElement('canvas'); half.width = half.height = 1080; // black left, white right
-    const g = half.getContext('2d'); g.fillRect(0, 0, 1080, 1080); g.fillStyle = '#fff'; g.fillRect(540, 0, 540, 1080);
-    const row = async () => {
-      const v = document.createElement('canvas'); v.width = v.height = 1080; const x = v.getContext('2d');
-      x.drawImage(await createImageBitmap(bake([half, 0, 0, 1080, 1080], 'Mono')), 0, 0);
-      return at => { const d = x.getImageData(at, 300, 4, 500).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i]; return s / 2000 };
-    };
-    const soft = await row(); LENS.photo.soft = LENS.glow = 0; const sharp = await row();
-    return { edgeSoft: soft(536), edgeSharp: sharp(536), nearSoft: soft(524), nearSharp: sharp(524), farSoft: soft(200), farSharp: sharp(200), whiteSoft: soft(800), whiteSharp: sharp(800) };
+  // the steps of the table themselves, painted without grain
+  const got = await p.evaluate(async () => {
+    const { paint } = await import('./js/film.js'), im = new ImageData(13, 169), o = document.createElement('canvas');
+    for (let i = 0; i < 2197; i++) im.data.set([i % 13, (i / 13 | 0) % 13, i / 169 | 0].map(v => Math.round(v * 255 / 12)).concat(255), i * 4);
+    paint(o, im, 'Warm', { amount: 0, clump: 1, from: 0 }); return [...o.getContext('2d').getImageData(0, 0, 13, 169).data].filter((_, i) => i % 4 < 3);
   });
-  assert.ok(r.edgeSoft > r.edgeSharp + 5, 'the edge is soft'); assert.ok(r.nearSoft > r.nearSharp + 1.5, 'light spills over the edge'); assert.ok(Math.abs(r.farSoft - r.farSharp) < 8, 'dark areas stay dark'); assert.ok(Math.abs(r.whiteSoft - r.whiteSharp) < 8);
+  assert.ok(got.every((v, i) => Math.abs(v - WARM[i]) <= 3));
   await c.close();
 });
 
-test('the viewfinder is as soft as the photo', async () => {
+test('bright areas glow in Mono, not in Warm, and dark areas stay dark', async () => {
   const { c, p } = await launch(); await ready(p);
   const r = await p.evaluate(async () => {
-    const { expose, paint, bake } = await import('./js/film.js'), { LENS, GRAIN, PHOTO } = await import('./js/settings.js');
-    GRAIN.photo = PHOTO.grain = 0;
-    // a slightly slanted edge, so it doesn't matter where the pixels fall
-    const N = 1080, edge = document.createElement('canvas'); edge.width = edge.height = N;
-    const g = edge.getContext('2d'); g.fillStyle = '#444'; g.fillRect(0, 0, N, N); g.fillStyle = '#bbb';
-    g.beginPath(); g.moveTo(500, 0); g.lineTo(580, N); g.lineTo(N, N); g.lineTo(N, 0); g.fill();
-    // how wide the step from dark to light is, in pixels of the saved photo
-    const width = el => {
-      const v = document.createElement('canvas'); v.width = v.height = N; const x = v.getContext('2d'); x.drawImage(el, 0, 0, N, N);
-      const d = x.getImageData(0, 0, N, N).data, sum = new Float64Array(400), count = new Float64Array(400);
-      for (let y = 300; y < 780; y++) for (let X = 440; X < 640; X++) { const k = Math.round((X - 450 - 80 * y / N) * 4); if (k >= 0 && k < 400) { sum[k] += d[(y * N + X) * 4]; count[k]++ } }
-      const e = [...sum].map((v, i) => v / count[i]), mean = (a, b) => e.slice(a, b).reduce((s, v) => s + v) / (b - a), lo = mean(100, 140), hi = mean(260, 300);
-      const at = q => e.findIndex((v, i) => i > 120 && v > lo + (hi - lo) * q) / 4;
-      return at(.85) - at(.15);
-    };
-    const f = document.createElement('canvas');
-    paint(f, expose([edge, 0, 0, N, N], 424, 424, LENS.finder), 'Mono', { amount: 0, clump: 1, from: 0 });
-    return { finder: width(f), photo: width(await createImageBitmap(bake([edge, 0, 0, N, N], 'Mono'))) };
+    const { bake } = await import('./js/film.js'), { FILMS } = await import('./js/settings.js'), half = document.createElement('canvas'); half.width = half.height = 1080; // black left, white right
+    const g = half.getContext('2d'); g.fillRect(0, 0, 1080, 1080); g.fillStyle = '#fff'; g.fillRect(540, 0, 540, 1080); const out = {};
+    for (const k of ['Mono', 'Warm']) {
+      const v = document.createElement('canvas'); v.width = v.height = 1080; const x = v.getContext('2d'); x.drawImage(await createImageBitmap(bake([half, 0, 0, 1080, 1080], k)), 0, 0);
+      const at = X => { const d = x.getImageData(X, 300, 4, 500).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i]; return s / 2000 };
+      out[k] = { near: at(524), far: at(200), white: at(800) };
+    }
+    FILMS.Mono.glow = 0; const v = document.createElement('canvas'); v.width = v.height = 1080; const x = v.getContext('2d'); x.drawImage(await createImageBitmap(bake([half, 0, 0, 1080, 1080], 'Mono')), 0, 0);
+    const d = x.getImageData(524, 300, 4, 500).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i]; window.dull = s / 2000;
+    return out;
   });
-  assert.ok(Math.abs(r.finder / r.photo - 1) < .1, JSON.stringify(r));
+  assert.ok(r.Mono.near > await p.evaluate(() => window.dull) + .5, JSON.stringify(r) + await p.evaluate(() => window.dull)); assert.ok(Math.abs(r.Warm.near - r.Warm.far) < 2.5, JSON.stringify(r));
+  for (const k in r) { assert.ok(r[k].far < 25); assert.ok(r[k].white > 235) }
   await c.close();
+});
+
+test('holding the shutter takes one photo and records until it is let go; it plays, pauses and goes on', async () => {
+  let { c, p, dir, errors } = await launch(BOTH); await ready(p);
+  await p.evaluate(() => document.getElementById('open').focus());
+  await holdShutter(p, 500 + 2600); // 350 ms to become a hold
+  await p.waitForTimeout(600);
+  const all = await stored(p), said = await voices(p); assert.equal(all.length, 1); assert.equal(said.length, 1); assert.ok(said[0].size > 1000);
+  assert.equal(await p.evaluate(() => document.querySelector('.rec')), null);
+  await p.click('#shut'); await p.waitForTimeout(300); assert.equal((await stored(p)).length, 2); assert.equal((await voices(p)).length, 1, 'a tap has no voice');
+  assert.deepEqual(errors, []); await c.close();
+  ({ c, p, errors } = await launch(BOTH, dir)); await ready(p); await p.click('#open'); await p.waitForTimeout(700);
+  assert.deepEqual(await p.locator('#list .print').evaluateAll(a => a.map(e => !!e.querySelector('.has'))), [false, true]);
+  assert.match(await p.locator('#list img').nth(1).getAttribute('alt'), /with your voice$/);
+  await p.locator('#list .tap').nth(1).click(); await p.waitForSelector('#big.on'); await p.waitForTimeout(700);
+  assert.equal(await p.textContent('#hold .player span'), '0:02');
+  await p.click('#play'); await p.waitForTimeout(900); assert.equal(await p.getAttribute('#play', 'aria-label'), 'Pause your voice');
+  await p.click('#hold .player'); await p.waitForTimeout(200); assert.equal(await p.getAttribute('#play', 'aria-label'), 'Play your voice');
+  const turn = () => p.evaluate(() => parseFloat(document.querySelector('#play .turn').style.strokeDasharray)); const half = await turn(); assert.ok(half > 15 && half < 80, String(half));
+  assert.ok(await p.isVisible('#big.on'), 'the player does not put it down');
+  await p.click('#play'); await p.waitForTimeout(300); assert.ok(await turn() > half, 'goes on from there');
+  await p.waitForFunction(() => document.getElementById('play').ariaLabel === 'Play your voice'); assert.ok(Number.isNaN(await turn()), 'back at the start');
+  assert.deepEqual(errors, []); await c.close();
+});
+
+test('a voice note stops by itself at the limit, which is 20 seconds; nothing else works meanwhile', async () => {
+  const { c, p } = await launch(BOTH); await ready(p);
+  assert.equal(await p.evaluate(async () => { const { VOICE } = await import('./js/settings.js'), m = VOICE.most; VOICE.most = 3; return m }), 20);
+  const b = await p.locator('#shut').boundingBox(); await p.mouse.move(b.x + 40, b.y + 40); await p.mouse.down(); await p.waitForTimeout(1000);
+  assert.ok(await p.evaluate(() => !!document.querySelector('.rec'))); assert.equal(await p.textContent('#left'), '0:03');
+  const f = await p.evaluate(() => { const v = document.getElementById('scene'); window.was = v.toDataURL(); document.getElementById('open').click(); return document.querySelector('.gal') }); assert.equal(f, null);
+  await p.waitForTimeout(300); assert.ok(await p.evaluate(() => window.was === document.getElementById('scene').toDataURL()), 'the viewfinder stands still');
+  await p.waitForTimeout(2800); assert.equal(await p.evaluate(() => document.querySelector('.rec')), null); assert.equal((await voices(p)).length, 1);
+  await p.mouse.up(); await p.waitForTimeout(300); assert.equal((await voices(p)).length, 1); assert.equal((await stored(p)).length, 1);
+  await c.close();
+});
+
+test('without a microphone the photo is still saved, and it says so', async () => {
+  const { c, p } = await launch({ init: () => { const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = async q => { if (q.audio) throw new DOMException('no', 'NotAllowedError'); return real(q) } } }); await ready(p);
+  await holdShutter(p, 700); await p.waitForTimeout(300);
+  assert.equal((await stored(p)).length, 1); assert.equal((await voices(p)).length, 0); assert.match(await p.textContent('#toast'), /microphone/); assert.equal(await p.evaluate(() => document.querySelector('.rec')), null);
+  await c.close();
+});
+
+// a stand-in for the browser's own speech recognition
+const EAR = () => {
+  window.SpeechRecognition = class {
+    static async available(q) { window.asked = q; return 'available' }
+    get processLocally() { return this.p } set processLocally(v) { this.p = v }
+    start() { if (!this.p) throw new Error('not on the device'); setTimeout(() => this.onstart(), 10) }
+    stop() { this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: 'hello sea ' }], { isFinal: true })] }); this.onend() }
+    abort() {}
+  };
+};
+for (const [name, init] of [['with words, the photo can also be saved as an A4 poster', EAR], ['without words, save saves the Polaroid and nobody hears about posters', () => { delete window.SpeechRecognition; delete window.webkitSpeechRecognition }], ['a browser that would send the sound away is not used', () => { window.webkitSpeechRecognition = window.SpeechRecognition = class { constructor() { window.sent = true } } }]])
+  test(name, async () => {
+    const { c, p, errors } = await launch({ ...BOTH, init, acceptDownloads: true }); await ready(p);
+    await p.evaluate(async () => { (await import('./js/settings.js')) });
+    await holdShutter(p, 1900); await p.waitForTimeout(300);
+    await p.evaluate(async () => { const s = await import('./js/store.js'), x = (await s.all())[0], v = (await s.all('voices'))[0]; await s.add({ ...x, id: 'old', t: new Date(2026, 0, 5, 18, 5, 9).getTime() }); await s.add({ id: 'old', blob: v.blob }, 'voices') });
+    await p.reload(); await ready(p); await p.click('#open'); await p.waitForTimeout(700); await p.locator('#list .tap').nth(1).click(); await p.waitForSelector('#big.on'); await p.waitForTimeout(4500);
+    if (init !== EAR) {
+      const [d] = await Promise.all([p.waitForEvent('download'), p.click('#save')]); assert.equal(d.suggestedFilename(), 'photo-2026-01-05-180509.jpg'); assert.ok(!await p.isVisible('#choice')); assert.equal(await p.evaluate(() => window.sent), undefined);
+      assert.deepEqual(errors, []); return c.close();
+    }
+    assert.equal(await p.evaluate(() => window.asked.processLocally), true);
+    await p.click('#save'); await p.waitForTimeout(300); assert.ok(await p.isVisible('#choice')); assert.equal(await p.evaluate(() => getComputedStyle(document.getElementById('choice')).borderRadius), '4px');
+    await p.goBack(); await p.waitForTimeout(300); assert.ok(!await p.isVisible('#choice')); assert.ok(await p.isVisible('#big.on'), 'back closes one thing at a time');
+    await p.click('#save'); await p.waitForTimeout(250); await p.click('#poster'); await p.waitForSelector('#sheet canvas'); assert.equal(await p.getAttribute('#sheet canvas', 'aria-label'), 'Your poster: Hello sea.');
+    const [d] = await Promise.all([p.waitForEvent('download'), p.click('#keep')]); assert.equal(d.suggestedFilename(), 'poster-2026-01-05-180509.jpg');
+    const f = await readFile(await d.path()); assert.deepEqual([f[13], f.readUInt16BE(14), f.readUInt16BE(16)], [1, 300, 300], 'A4 in print');
+    await p.waitForTimeout(300); await p.goBack(); await p.waitForTimeout(400); assert.ok(!await p.isVisible('#proof')); assert.ok(await p.isVisible('#big.on'));
+    await p.click('#save'); await p.waitForTimeout(250); const [q] = await Promise.all([p.waitForEvent('download'), p.click('#polaroid')]); assert.equal(q.suggestedFilename(), 'photo-2026-01-05-180509.jpg'); assert.ok(await p.isVisible('#big.on'));
+    await p.click('#close'); await p.waitForSelector('#hold:empty', { state: 'attached' });
+    assert.deepEqual(errors, []); await c.close();
+  });
+
+test('a browser that went away on the question about speech is not asked again', async () => {
+  const { c, p } = await launch({ ...BOTH, init: () => { window.asks = 0; window.SpeechRecognition = class { static available() { window.asks++; return new Promise(() => {}) } get processLocally() { return true } } } }); await ready(p);
+  await holdShutter(p, 1700); await p.waitForTimeout(500); assert.equal(await p.evaluate(() => window.asks), 1); assert.equal((await voices(p)).length, 1, 'the voice was stored first');
+  await p.reload(); await ready(p); await p.click('#open'); await p.waitForTimeout(700); await p.locator('#list .tap').first().click(); await p.waitForTimeout(700); assert.equal(await p.evaluate(() => window.asks), 0);
+  await c.close();
+});
+
+test('the words of 20 seconds, and even the most that are kept, fit on a poster', async () => {
+  const { c, p } = await launch(); await ready(p);
+  const r = await p.evaluate(async () => {
+    const { block } = await import('./js/keep.js'), { ready } = await import('./js/pen.js'), { WORDS_MOST } = await import('./js/settings.js'); await ready();
+    const t = 'We finally made it. We climbed all the way up, and my legs were shaking, but then the clouds opened and the sky was so blue. '.repeat(5);
+    return [343, WORDS_MOST].map(n => block(document.createElement('canvas').getContext('2d'), t.slice(0, n)));
+  });
+  for (const b of r) { assert.ok(b.tall <= 750, String(b.tall)); assert.ok(b.size >= 24, String(b.size)) }
+  await c.close();
+});
+
+test('photos of the first version are all still there', async () => {
+  const { c, p, dir } = await launch(); await ready(p);
+  // stored the way it did that
+  await p.evaluate(() => new Promise((ok, no) => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 1080;
+    cv.toBlob(blob => { const q = indexedDB.open('polaroids', 1); q.onerror = no; q.onupgradeneeded = () => q.result.createObjectStore('photos', { keyPath: 'id' }); q.onsuccess = () => { const t = q.result.transaction('photos', 'readwrite'); for (const [i, film] of ['Classic', 'Sunny', 'Cool', 'Mono'].entries()) t.objectStore('photos').add({ id: 'first' + i, t: Date.now() - 1e7 - i, offset: 0, film, blob }); t.oncomplete = ok } }, 'image/jpeg');
+  }));
+  await c.close();
+  const again = await launch({}, dir); await ready(again.p); await again.p.click('#open'); await again.p.waitForTimeout(500);
+  assert.equal(await again.p.locator('#list .print').count(), 4); assert.deepEqual(again.errors, []);
+  await again.p.waitForFunction(() => [...document.querySelectorAll('#list img')].every(i => i.naturalWidth === 1080));
+  await again.c.close();
 });
 
 test('tapping a Polaroid lifts that same one up, and it goes back to its place', async () => {
@@ -231,22 +342,22 @@ test('tapping a Polaroid lifts that same one up, and it goes back to its place',
   for (const [view, how] of [['list', 'close'], ['cards', 'tap'], ['list', 'back'], ['cards', 'key']]) {
     await p.evaluate(v => document.getElementById(v === 'list' ? 'v-time' : 'v-cards').click(), view);
     await p.waitForTimeout(100);
-    const small = `#${view} > :nth-child(2) .print`, start = await box(small);
-    await p.mouse.click(start[0], start[1]); // a real tap: Chrome's back button skips steps made without one
+    const small = view === 'list' ? '#list li:nth-child(2) .print' : '#cards .print:nth-child(1)', start = await box(small);
+    await p.mouse.click(start[0], start[1] - start[3] * .1); // a real tap: Chrome's back button skips steps made without one
     await p.waitForSelector('#big.on'); await freeze(0);
     near(await box('#hold .print'), start, 1.5); // starts exactly on top of the one that was tapped
     assert.equal(await p.evaluate(q => getComputedStyle(document.querySelector(q)).visibility, small), 'hidden');
     assert.equal(await p.getAttribute('#hold img', 'src'), await p.getAttribute(small + ' img', 'src'));
     await p.evaluate(() => document.getElementById('hold').getAnimations()[0].finish());
     const [x, y, w] = await box('#hold .print'); near([x, y, w], [195, 380, 354], 2);
-    assert.match(await p.textContent('#hold .ink'), /left$/);
+    assert.equal(await p.locator('#hold .dev .around').count(), 1); assert.match(await p.textContent('#hold b'), /^\d+ \w+ \d{4}$/);
     assert.equal(await p.evaluate(() => document.activeElement.id), 'close');
     await p.waitForTimeout(100); await down[how](); await p.waitForSelector('#hold:empty', { state: 'attached' });
     near(await box(small), start, .1);
     assert.equal(await p.evaluate(q => getComputedStyle(document.querySelector(q)).visibility, small), 'visible');
   }
   // tapping while it is still on its way up
-  await p.evaluate(() => { document.querySelector('#cards .print').click() }); await p.waitForSelector('#big.on'); await p.mouse.click(195, 420);
+  await p.evaluate(() => { document.querySelector('#cards .tap').click() }); await p.waitForSelector('#big.on'); await p.mouse.click(195, 420);
   await p.waitForSelector('#hold:empty', { state: 'attached' });
   assert.equal((await stored(p)).length, 3); assert.deepEqual(errors, []);
   await c.close();
@@ -260,7 +371,7 @@ test('a developed Polaroid can be saved to the phone, frame included; a developi
     await s.add({ ...x, id: 'old', t: new Date(2026, 0, 5, 18, 5, 9).getTime() });
   });
   await p.reload(); await ready(p); await p.click('#open'); await p.waitForTimeout(700);
-  const open = async n => { await p.locator('#list .print').nth(n).click(); await p.waitForSelector('#big.on'); await p.waitForTimeout(600) };
+  const open = async n => { await p.locator('#list .tap').nth(n).click(); await p.waitForSelector('#big.on'); await p.waitForTimeout(600) };
   let got = 0; p.on('download', () => got++);
   await open(0);
   assert.equal(await p.getAttribute('#save', 'aria-disabled'), 'true');
@@ -269,9 +380,7 @@ test('a developed Polaroid can be saved to the phone, frame included; a developi
   assert.ok(await p.isVisible('#big.on'), 'stays up'); await p.click('#close'); await p.waitForTimeout(600);
   await open(1);
   assert.equal(await p.getAttribute('#save', 'aria-disabled'), 'false');
-  assert.deepEqual(await p.locator('#hold .ink > *').allTextContents(), ['5 January 2026', '6:05 pm']);
-  const [dh, th] = await p.evaluate(() => ['b', 'small'].map(q => document.querySelector('#hold .ink ' + q).getBoundingClientRect().height));
-  assert.ok(Math.abs(th / dh - .7) < .02, 'the time is smaller');
+  assert.deepEqual(await p.locator('#hold .print > :is(b, small)').allTextContents(), ['5 January 2026', '6:05 pm']);
   const [d] = await Promise.all([p.waitForEvent('download'), p.click('#save')]);
   assert.equal(d.suggestedFilename(), 'photo-2026-01-05-180509.jpg');
   const data = (await readFile(await d.path())).toString('base64');
@@ -280,7 +389,7 @@ test('a developed Polaroid can be saved to the phone, frame included; a developi
     const v = document.createElement('canvas'); v.width = i.width; v.height = i.height; const x = v.getContext('2d'); x.drawImage(i, 0, 0);
     return [i.width, i.height, [...x.getImageData(20, 700, 1, 1).data], [...x.getImageData(600, 600, 1, 1).data]];
   }, data);
-  assert.deepEqual([w, h], [1230, 1426]); assert.ok(Math.min(...frame) > 250, 'white frame'); assert.ok(Math.min(...inside) < 200, 'picture');
+  assert.deepEqual([w, h], [1262, 1587]); assert.ok(frame.every((v, i) => Math.abs(v - [247, 246, 243, 255][i]) < 3), 'off-white frame'); assert.ok(Math.min(...inside) < 200, 'picture');
   assert.ok(await p.isVisible('#big.on')); assert.equal((await stored(p)).length, 2);
   assert.deepEqual(errors, []); await c.close();
 });

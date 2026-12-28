@@ -1,7 +1,7 @@
 # Camera app
 
 A Polaroid-style camera for the web. It opens on the live camera; one press takes the photo, and it
-develops slowly in the gallery. The design and rules are in [docs/plan.md](docs/plan.md), the approved
+develops slowly in the gallery. Holding the shutter records a voice note with it. The design and rules are in [docs/plan.md](docs/plan.md), the approved
 prototype in [docs/polaroid-softkeys.html](docs/polaroid-softkeys.html).
 
 ## The one rule that never changes
@@ -28,20 +28,24 @@ There is no build step: any static host can serve this folder. Phones only allow
 |---|---|
 | `styles.css` | The look. Colours, sizes and transitions are in `:root` at the top |
 | `js/settings.js` | Films, timings, zoom steps, tilts, photo size |
-| `js/film.js` | The lens, film looks and grain, shared by the viewfinder and the saved photo |
+| `js/film.js` | Film looks, glow and grain, shared by the viewfinder and the saved photo |
+| `js/warm.js` | The colours of Warm, the same table as in the Android app |
 | `js/camera.js` | Starting and stopping the phone's camera |
-| `js/app.js` | Viewfinder, swipe, zoom, shutter |
+| `js/app.js` | Viewfinder, swipe, zoom, shutter, recording |
+| `js/voice.js` | The microphone, and how a voice is drawn |
+| `js/hear.js` | Writing down what was said, on the device only |
+| `js/pen.js` | Everything drawn with the blue pen, and handwriting |
 | `js/gallery.js` | Timeline, Cards, developing |
-| `js/keep.js` | Saving a copy of a Polaroid to the phone |
-| `js/toast.js` | Short messages |
-| `js/store.js` | Saving photos (IndexedDB) |
+| `js/keep.js` | Saving a copy of a Polaroid, or a poster, to the phone |
+| `js/toast.js` | Short handwritten messages |
+| `js/store.js` | Saving photos and voices (IndexedDB) |
 | `sw.js` | Opens without internet |
 
 ## Android app
 
 The `android` folder holds the native version (Kotlin, Compose, CameraX). It looks and works like the web
 version, with full photos from the phone's camera and the film looks painted on the graphics chip. Its photos
-are larger (up to 2160 x 2160) and sharper than the web version's, with less grain and glow.
+are larger than the web version's (up to 2160 x 2160 instead of 1440 x 1440).
 
     cd android
     ./gradlew testDebugUnitTest    # rules, film looks and screens, no phone needed

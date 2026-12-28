@@ -11,11 +11,27 @@ export function start() {
   return starting ??= run().finally(() => { starting = null });
 }
 
+// The microphone is asked for together with the camera, so that no question gets in the way of the first voice
+// note. Only once: after a refusal it is asked again when the shutter is held.
+const state = name => navigator.permissions?.query({ name }).then(p => p.state, () => null) ?? null;
+const ASKED = 'asked for the microphone';
+async function ask() {
+  const video = { facingMode: 'environment', width: { ideal: 2560 }, height: { ideal: 1440 } }, get = q => navigator.mediaDevices.getUserMedia(q);
+  let once = true;
+  try { once = !localStorage.getItem(ASKED) } catch {}
+  if (once && await state('microphone') === 'prompt' && await state('camera') === 'prompt') {
+    try { localStorage.setItem(ASKED, 1) } catch {}
+    const s = await get({ audio: true, video }).catch(() => null);
+    if (s) { for (const t of s.getAudioTracks()) { t.stop(); s.removeTrack(t) } return s }
+  }
+  return get({ audio: false, video });
+}
+
 async function run() {
-  if (!navigator.mediaDevices?.getUserMedia) return 'The camera only works on a secure (https) address.';
+  if (!navigator.mediaDevices?.getUserMedia) return 'The camera needs a\nsecure (https) address.';
   let s;
   try {
-    s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } });
+    s = await ask();
     if (document.hidden) { s.getTracks().forEach(t => t.stop()); return null }
     stream = s;
     s.getVideoTracks()[0].onended = () => { if (stream === s) { stop(); if (!document.hidden) start() } };
@@ -26,9 +42,9 @@ async function run() {
     if (document.hidden) { stop(); return null }
     s?.getTracks().forEach(t => t.stop());
     stop();
-    if (e?.name === 'NotAllowedError') return 'The camera is off. Allow camera access for this app to take photos.';
-    if (e?.name === 'NotFoundError') return 'No camera was found on this device.';
-    return 'The camera couldn’t start. Press the shutter to try again.';
+    if (e?.name === 'NotAllowedError') return 'Please allow the camera.';
+    if (e?.name === 'NotFoundError') return 'No camera found.';
+    return 'The camera won’t start.\nPress the shutter.';
   }
 }
 

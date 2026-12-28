@@ -24,8 +24,9 @@
       <fieldset id="films" aria-label="Film"></fieldset>
     </div>
     <div id="panel">
+      <p id="hint" aria-hidden="true"><span>Hold to record a voice note</span><span>Recording</span></p>
       <button id="open" aria-label="Open the gallery"><svg width="32" height="32" viewBox="0 0 24 24" style="stroke-width:1.5"><rect x="7" y="3.500" width="13.500" height="13.500" rx="2"/><path d="M16.500 20.500H5.500a2 2 0 0 1-2-2v-11M7.500 14.500l4-4 3.200 3.200 1.800-1.700 3.500 3.300"/><circle cx="16.300" cy="7.800" r="1"/></svg></button>
-      <button id="shut" aria-label="Take a Polaroid"></button>
+      <button id="shut" aria-label="Take a photo. Hold to add your voice"><span id="rec" aria-hidden="true"><span><canvas id="waves"></canvas><b id="left">0:20</b></span></span></button>
       <div id="zoom">
         <button id="in" aria-label="Zoom in"><svg width="22" height="22" viewBox="0 0 24 24" style="stroke-width:2"><path d="M12 5v14M5 12h14"/></svg></button>
         <button id="out" aria-label="Zoom out"><svg width="22" height="22" viewBox="0 0 24 24" style="stroke-width:2"><path d="M5 12h14"/></svg></button>
@@ -34,18 +35,21 @@
   </section>
   <section class="screen" id="gal" aria-label="Gallery">
     <h1 id="month"></h1>
-    <div id="roll"><ul id="list" hidden></ul><div id="cards" hidden></div>
+    <div id="roll"><div id="list" hidden></div><div id="cards" hidden></div>
       <div id="empty" hidden><button class="print" id="first" aria-label="Take your first Polaroid"><span class="pic"><svg width="44" height="44" viewBox="0 0 24 24" style="stroke-width:1.2"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg></span><span class="ink">Take your first one</span></button></div></div>
     <div id="bar"><button id="back" aria-label="Back to camera"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg></button>
     <fieldset id="views" aria-label="Gallery view">
       <label title="Timeline"><input type="radio" name="v" id="v-time" value="time" aria-label="Timeline" autocomplete="off" checked><span><svg width="24" height="24" viewBox="0 0 24 24"><path d="M5 3v18"/><rect x="10" y="3" width="8" height="7" rx="1.2" transform="rotate(-6 14 6)"/><rect x="11.500" y="14" width="8" height="7" rx="1.2" transform="rotate(6 15 17)"/></svg></span></label>
       <label title="Cards"><input type="radio" name="v" id="v-cards" value="cards" aria-label="Cards" autocomplete="off"><span><svg width="24" height="24" viewBox="0 0 24 24"><rect x="3.500" y="4" width="17" height="7" rx="1.6"/><rect x="3.500" y="14" width="17" height="7" rx="1.6"/><path d="M9 4v7M9 14v7"/></svg></span></label>
     </fieldset></div>
-    <div id="big" role="dialog" aria-label="Photo up close"><div id="hold"></div><button id="close" aria-label="Close"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button id="save" aria-label="Save to your phone"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M12 4v11M7.500 10.800l4.500 4.500 4.500-4.500M4.500 16.500v2a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2"/></svg></button></div>
+    <div id="big" role="dialog" aria-label="Photo up close"><div id="hold"></div>
+      <button class="round" id="play" hidden></button><button class="round" id="close" aria-label="Close"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button class="round" id="save" aria-label="Save to your phone"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M12 4v11M7.500 10.800l4.500 4.500 4.500-4.500M4.500 16.500v2a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2"/></svg></button>
+      <div id="choice"><button id="polaroid" aria-label="Save the Polaroid"><span id="one"></span>Polaroid</button><button id="poster" aria-label="Make an A4 poster"><span id="two"></span>A4 poster</button></div>
+      <div id="proof"><div id="sheet"></div><button class="round" id="leave" aria-label="Close"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button class="round" id="keep" aria-label="Save the poster"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M12 4v11M7.500 10.800l4.500 4.500 4.500-4.500M4.500 16.500v2a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2"/></svg></button></div></div>
   </section>
   <video id="vid" playsinline muted style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"></video>
   <div id="fly"></div>
-  <div id="toast" role="status"></div>
+  <div id="toast" role="status"><span></span><canvas aria-hidden="true"></canvas></div>
 </main>
 </body>
 </html>
