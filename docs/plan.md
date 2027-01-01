@@ -170,6 +170,12 @@ Nothing yet. The last list went into 1.16.
 
 ## Suggested, not decided yet
 
+- **Messages that can't be missed (1 Jan 2027).** The owner often misses them, because nothing announces them. The writing stays as it is; what changes is how a red message arrives. Shown as a page to try, not built yet.
+  - Two short vibrations (35 ms, 105 ms apart) with two soft knocks, clearly different from the single click and buzz of the shutter.
+  - At the same two moments a red light swells at the top: inside the glass of the viewfinder, or from the top edge in the gallery. It fades in about 1.5 seconds.
+  - The writing starts 0.3 seconds later, so there is time to look up.
+  - Good news gets one light vibration (12 ms), without sound or light.
+  - To settle when building: no knocks or vibration while a voice is being recorded, because they would end up in the recording. iPhones can't vibrate from a web page; there it is sound and light.
 - Only the time on the white strip, in small print. The date already sits on the timeline.
 - Polaroids sit to the right of the timeline: larger, slightly offset, overlapping a little.
 - An empty Polaroid in the gallery when there are no photos yet. Tapping it goes back to the camera.
