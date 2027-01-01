@@ -162,7 +162,12 @@ An Android app for taking Polaroid-style photos directly in the app. The Polaroi
 
 The owner decides when these are built. Until they ask for it, show images only: don't change the app and don't make an APK (decided 26 Dec 2026).
 
-Nothing yet. The last list went into 1.16.
+The code for these is done and tested (1 Jan 2027), for Android and the web version. No APK has been made yet.
+
+- **All of what was said gets on the poster.** Some phones stop writing at the first pause, or halfway, and the app took that for everything. Now it notices, and gives the phone the voice sentence by sentence.
+- **Older voice notes get their missing words back.** When such a Polaroid is opened, the phone listens to its voice once more. Until that is done, the words it already had are used. Words that may still miss something get another try each time the app runs.
+- **Longer texts fit:** up to 1,500 letters instead of 500, for the voice notes of up to a minute from before version 1.10. Words are never cut in half.
+- **The words stay clear of the photo.** They lean, and the last lines could run onto it. The block of words is a little narrower now (464 instead of 530).
 
 ## Leaning towards
 

@@ -20,7 +20,8 @@ async function framed(src, date, time) {
 
 /* An A4 sheet to print: the date and time, the photo, and what was said with it (REF-010 in docs/plan.md).
    It is laid out on a sheet of 1240 by 1754; at 2480 wide it has 300 dots per inch, sharp in print. */
-const SHEET = 1240, PHOTO = { wide: 540, x: 620, y: 960 }, WORDS = { wide: 530, x: 335, end: 1078, tall: 750 };
+const SHEET = 1240, PHOTO = { wide: 540, x: 620, y: 960 }, WORDS = { wide: 464, x: 322, end: 1078, tall: 750, least: 16 };
+// (the words lean, so their last lines come closest to the photo: this wide, they stay clear of it)
 const DATE = { y: 150, wide: 840 }; // the date and time are those of a Polaroid this wide
 
 // the words, as big as they fit
@@ -29,7 +30,7 @@ export function block(c, words) {
   for (let size = 55; ; size--) {
     c.font = hand(size);
     const rows = lines(c, t, WORDS.wide, words.length < 300), step = size * 1.42, tall = (rows.length - 1) * step + size * (REACH.up + REACH.down);
-    if (tall <= WORDS.tall || size <= 20) return { rows, step, tall, size };
+    if (tall <= WORDS.tall && rows.every(r => c.measureText(r).width <= WORDS.wide) || size <= WORDS.least) return { rows, step, tall, size };
   }
 }
 let grain; // of the paper; on something small it can't be seen

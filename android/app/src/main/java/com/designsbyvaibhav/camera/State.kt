@@ -16,10 +16,21 @@ class State(val store: Store) {
     val voices = mutableStateListOf<String>() // ids of photos with a voice
     var wave: suspend (String) -> Wave? = { null } // what the voice with a photo looks like
     val words = mutableStateMapOf<String, String>() // what the voices say, as far as the phone could write it down
-    var hear: suspend (String) -> String? = { null } // writes down what the voice with a photo says
+    var remembered: suspend (String) -> Said? = { null } // what was written down before
+    var hear: suspend (String) -> Said? = { null } // writes down what the voice with a photo says
     private val ear = Mutex() // one voice at a time
-    suspend fun listen(id: String) = ear.withLock { if (id !in words) hear(id)?.let { words[id] = it.take(WORDS_MOST); write(id, it) } }
-    var write: (String, String) -> Unit = { _, _ -> } // remembers those words, so they are written down only once
+    private val heard = HashSet<String>()
+    // Words that may not be whole can be used right away, but each time the app runs they get one more try.
+    suspend fun listen(id: String) {
+        if (id in heard) return
+        val had = remembered(id); if (had != null) words[id] = fit(had.words)
+        ear.withLock {
+            if (id in heard) return
+            if (had?.whole != true) { val new = hear(id); val best = better(had, new) ?: return; words[id] = fit(best.words); if (new != null) write(id, best) }
+            heard.add(id)
+        }
+    }
+    var write: (String, Said) -> Unit = { _, _ -> } // remembers those words; once they are whole, they aren't written down again
     var keepPoster: suspend (Shot, String) -> Unit = { _, _ -> } // saves a poster with them to the phone
     var recording by mutableStateOf(false)
     var seconds by mutableIntStateOf(0) // how long it has been recording

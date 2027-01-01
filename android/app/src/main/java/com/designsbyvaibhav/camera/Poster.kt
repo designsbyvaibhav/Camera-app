@@ -31,9 +31,10 @@ import kotlin.math.roundToInt
 
 // An A4 sheet to print: the date and time, the photo, and what was said with it (REF-010 in docs/plan.md).
 // It is laid out on a sheet of 1240 by 1754; at 2480 wide it has 300 dots per inch, sharp in print.
-const val SHEET = 1240f; const val A4 = 2480; const val WORDS_MOST = 500
+const val SHEET = 1240f; const val A4 = 2480; const val WORDS_MOST = 1500
 private const val PHOTO_WIDE = 540f; private const val PHOTO_X = 620f; private const val PHOTO_Y = 960f
-private const val WORDS_WIDE = 530f; private const val WORDS_X = 335f; private const val WORDS_END = 1078f; private const val WORDS_TALL = 750f
+// The words lean, so their last lines come closest to the photo: this wide, they stay clear of it.
+private const val WORDS_WIDE = 464f; private const val WORDS_X = 322f; private const val WORDS_END = 1078f; private const val WORDS_TALL = 750f; private const val WORDS_LEAST = 16f
 private const val DATE_LINE = 150f; private const val DATE_WIDE = 840f // the date and time are those of a Polaroid this wide
 private val SHEET_PAPER = 0xFFDDDCD8.toInt()
 
@@ -45,7 +46,7 @@ private fun block(words: String, face: Typeface): StaticLayout {
         p.textSize = size; val m = p.fontMetrics; val t = "“$words”"
         val l = StaticLayout.Builder.obtain(t, 0, t.length, p, WORDS_WIDE.toInt()).setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(false)
             .setBreakStrategy(if (words.length < 300) Layout.BREAK_STRATEGY_BALANCED else Layout.BREAK_STRATEGY_SIMPLE).setLineSpacing(size * 1.42f - (m.descent - m.ascent), 1f).build()
-        if (l.height <= WORDS_TALL || size <= 20f) return l
+        if (l.height <= WORDS_TALL && t.split(' ').all { p.measureText(it) <= WORDS_WIDE } || size <= WORDS_LEAST) return l
         size -= 1f
     }
 }

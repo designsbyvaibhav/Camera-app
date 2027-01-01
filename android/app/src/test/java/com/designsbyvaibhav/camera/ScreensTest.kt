@@ -125,14 +125,14 @@ class ScreensTest {
     @Test fun `a photo with a voice can be saved as a poster, with what was said`() {
         val s = state(9 * 60_000L, 3 * 3_600_000L); s.voices.add(s.shots[0].id); val kept = ArrayList<Shot>(); val posters = ArrayList<String>(); val written = ArrayList<String>()
         s.wave = { Wave(List(WAVES) { i -> abs(sin(i * .21f) * sin(i * .73f + 1)).coerceIn(.04f, 1f) }, 9) }
-        val ear = kotlinx.coroutines.CompletableDeferred<String?>(); s.hear = { ear.await() }; s.keepPoster = { _, w -> posters.add(w) }; s.write = { _, w -> written.add(w) }
+        val ear = kotlinx.coroutines.CompletableDeferred<Said?>(); s.hear = { ear.await() }; s.keepPoster = { _, w -> posters.add(w) }; s.write = { _, w -> written.add(w.words) }
         show(s, keep = { kept.add(it) }); fun settle(n: Int = 8) { repeat(n) { change {}; pass(100); Thread.sleep(60) } }
         fun tap(what: String) { rule.onNodeWithContentDescription(what).performClick(); settle() }
         rule.mainClock.autoAdvance = false; change { s.gallery = true }; settle(10)
         rule.onNode(hasContentDescription("with your voice", substring = true)).performClick(); settle(10)
         val said = "The lighthouse was closed, but we climbed the fence and had the whole sea to ourselves."; val offer = rule.onNodeWithContentDescription("Make an A4 poster")
         tap("Save to your phone"); offer.assertDoesNotExist(); assertEquals(1, kept.size); s.hush() // still listening: no word of a poster
-        ear.complete(said); settle(); tap("Save to your phone"); settle(); snap("choice"); assertEquals(1, kept.size); tap("Save the Polaroid"); assertEquals(2, kept.size); offer.assertDoesNotExist()
+        ear.complete(Said(said, true)); settle(); tap("Save to your phone"); settle(); snap("choice"); assertEquals(1, kept.size); tap("Save the Polaroid"); assertEquals(2, kept.size); offer.assertDoesNotExist()
         tap("Save to your phone"); tap("Make an A4 poster"); settle(); snap("poster-ready"); rule.onNode(hasSetTextAction()).assertDoesNotExist()
         rule.onNodeWithContentDescription("Your poster: $said").assertExists(); tap("Save the poster"); assertEquals(listOf(said), posters)
         rule.onAllNodesWithContentDescription("Close").onLast().performClick(); settle(); assertEquals(posters, written); rule.onNodeWithContentDescription("Save the poster").assertDoesNotExist(); assertEquals(2, kept.size)

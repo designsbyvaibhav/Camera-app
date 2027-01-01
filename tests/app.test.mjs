@@ -306,15 +306,44 @@ test('a browser that went away on the question about speech is not asked again',
   await c.close();
 });
 
-test('the words of 20 seconds, and even the most that are kept, fit on a poster', async () => {
+test('words fit on a poster, without touching the photo', async () => {
   const { c, p } = await launch(); await ready(p);
   const r = await p.evaluate(async () => {
-    const { block } = await import('./js/keep.js'), { ready } = await import('./js/pen.js'), { WORDS_MOST } = await import('./js/settings.js'); await ready();
-    const t = 'We finally made it. We climbed all the way up, and my legs were shaking, but then the clouds opened and the sky was so blue. '.repeat(5);
-    return [343, WORDS_MOST].map(n => block(document.createElement('canvas').getContext('2d'), t.slice(0, n)));
+    const { block, poster } = await import('./js/keep.js'), { ready } = await import('./js/pen.js'), { WORDS_MOST } = await import('./js/settings.js'); await ready();
+    const t = 'We finally made it. We climbed all the way up, and my legs were shaking, but then the clouds opened and the sky was so blue. '.repeat(14);
+    const grey = document.createElement('canvas'); grey.width = grey.height = 64; const g = grey.getContext('2d'); g.fillStyle = '#888'; g.fillRect(0, 0, 64, 64); const src = grey.toDataURL();
+    const out = [];
+    for (const n of [20, 60, 158, 260, 284, 350, 374, 398, 428, 446, 476, 500, 1000, WORDS_MOST]) {
+      const words = t.slice(0, n), cv = await poster(src, '', '', words, 620), d = cv.getContext('2d').getImageData(0, 0, 620, 555).data; let left = 999, right = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 2] - d[i] > 50) { const x = i / 4 % 620; left = Math.min(left, x); right = Math.max(right, x) }
+      const b = block(document.createElement('canvas').getContext('2d'), words); out.push({ n, left, right, tall: b.tall });
+    }
+    return out;
   });
-  for (const b of r) { assert.ok(b.tall <= 750, String(b.tall)); assert.ok(b.size >= 24, String(b.size)) }
+  for (const b of r) assert.ok(b.tall <= 750 && b.left >= 12 && b.right <= 307, JSON.stringify(b));
   await c.close();
+});
+
+test('a browser that stops at every pause still hears all of it, and older words get another try', async () => {
+  const { c, p, errors } = await launch({ ...BOTH, init: () => {
+    const say = ['we went up', 'it was closed', 'the sea was ours']; window.starts = 0;
+    window.SpeechRecognition = class {
+      static async available() { return 'available' }
+      get processLocally() { return true } set processLocally(v) {}
+      start() { const i = window.starts++; setTimeout(() => this.onstart(), 10); if (i < 2) setTimeout(() => this.end(i), 150) }
+      end(i) { this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: say[i] }], { isFinal: true })] }); this.onend?.() }
+      stop() { this.end(2) } abort() {}
+    };
+  } }); await ready(p);
+  await holdShutter(p, 1700); await p.waitForTimeout(300);
+  await p.evaluate(async () => { const s = await import('./js/store.js'), x = (await s.all())[0], v = (await s.all('voices'))[0]; await s.add({ ...x, id: 'old', t: new Date(2026, 0, 5, 18, 5, 9).getTime() }); await s.add({ id: 'old', blob: v.blob }, 'voices'); await s.add({ id: 'old', words: 'We went up.' }, 'words') });
+  const words = () => p.evaluate(async () => (await (await import('./js/store.js')).all('words')).filter(w => w.id.startsWith('old')));
+  const open = async () => { await p.reload(); await ready(p); await p.click('#open'); await p.waitForTimeout(700); await p.locator('#list .tap').nth(1).click(); await p.waitForSelector('#big.on') };
+  await open(); await p.waitForTimeout(5000);
+  assert.deepEqual(await words(), [{ id: 'old', words: 'We went up.' }, { id: 'old whole', words: 'We went up it was closed the sea was ours.' }]);
+  await open(); await p.waitForTimeout(1500); assert.equal(await p.evaluate(() => window.starts), 0, 'whole words are not written down again');
+  await p.click('#save'); await p.waitForTimeout(300); await p.click('#poster'); await p.waitForSelector('#sheet canvas'); assert.match(await p.getAttribute('#sheet canvas', 'aria-label'), /the sea was ours/);
+  assert.deepEqual(errors, []); await c.close();
 });
 
 test('photos of the first version are all still there', async () => {

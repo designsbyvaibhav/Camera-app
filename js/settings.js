@@ -29,9 +29,10 @@ export const FINDER = { pixels: 300000, every: 30 };
 
 // Holding the shutter takes the photo and records a voice with it. hold: held this long, it is no longer a tap;
 // after: recording starts this long after the click; least: anything shorter was a slow tap; beat: a new wave
-// line every so many ms; all in ms. most: in seconds. hear: how long the device gets to write down what was said.
-export const VOICE = { hold: 350, after: 150, least: 700, most: 20, beat: 60, hear: 45000 };
-export const WORDS_MOST = 500;
+// line every so many ms; all in ms. most: in seconds. hear: how long the device gets to write down what
+// was said, plus twice as long as the voice itself.
+export const VOICE = { hold: 350, after: 150, least: 700, most: 20, beat: 60, hear: 15000 };
+export const WORDS_MOST = 1500;
 
 export const ZOOM = { levels: [1, 1.25, 1.5, 2, 2.5, 3], glide: 200, repeat: 340 };
 export const SWIPE = { confirm: 44, settle: 220 };

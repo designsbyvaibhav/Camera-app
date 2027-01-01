@@ -61,7 +61,7 @@ class RulesTest {
     }
 
     @Test fun `words are remembered next to their voice, and are no voice themselves`() {
-        val v = Voices(root()); v.file("a").writeText("sound"); assertNull(v.words("a")); v.write("a", "One"); v.write("a", "Two"); assertEquals("Two", v.words("a")); assertEquals(listOf("a"), v.all()); assertEquals("sound", v.file("a").readText())
+        val v = Voices(root()); v.file("a").writeText("sound"); assertNull(v.words("a")); v.write("a", Said("One", false)); assertFalse(v.words("a")!!.whole); v.write("a", Said("One two", true)); v.write("a", Said("One", false)); assertEquals("One two", v.words("a")!!.words); assertTrue(v.words("a")!!.whole); assertEquals(listOf("a"), v.all()); assertEquals("sound", v.file("a").readText())
     }
 
     @Test fun `speech is made ready to be written down`() {

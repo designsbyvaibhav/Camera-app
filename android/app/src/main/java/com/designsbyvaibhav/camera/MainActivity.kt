@@ -58,7 +58,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(SystemBarStyle.light(0, 0), SystemBarStyle.light(0, 0))
         s = State(Store(filesDir)); feel = Feel(this); voices = Voices(filesDir); recorder = Recorder(applicationContext, voices)
         s.wave = { id -> waves[id] ?: withContext(Dispatchers.IO) { waveOf(voices.file(id)) }?.also { waves[id] = it } }
-        s.hear = { id -> withContext(Dispatchers.IO) { voices.words(id) }?: hear(this, voices.file(id)) }
+        s.remembered = { id -> withContext(Dispatchers.IO) { voices.words(id) } }; s.hear = { id -> hear(this, voices.file(id)) }
         s.write = { id, words -> lab.execute { try { voices.write(id, words) } catch (e: Exception) { Log.e("Voice", "words not saved", e) } } }
         s.keepPoster = { x, words -> try { withContext(Dispatchers.IO) { keepPoster(applicationContext, x, x.date, x.time, words) }; s.say("Your poster is saved.", glad = true) } catch (e: CancellationException) { throw e } catch (e: Throwable) { Log.e("Poster", "not saved", e); s.say("Couldn’t save. Try again.") } }
         finder = Finder { runOnUiThread { s.live = true } }

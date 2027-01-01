@@ -7,6 +7,8 @@
 // Voices and what they say have databases of their own, so the one with the photos never had to change.
 // photos: {id, t: ms since 1970, offset: time zone when taken, film, blob}
 // voices: {id: that of the photo, blob}    words: {id, words}
+// Words that are surely whole are stored as id + WHOLE, next to an earlier try that may miss something.
+export const WHOLE = ' whole';
 const NAMES = { photos: 'polaroids', voices: 'voices', words: 'words' };
 const dbs = {}, opening = {};
 

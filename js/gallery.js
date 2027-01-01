@@ -41,11 +41,17 @@ class Voice {
   // what it says, once the device could write it down
   words() {
     return this.said ??= Voice.ear = Promise.resolve(Voice.ear).then(async () => {
-      const had = await store.get('words', this.id); if (had) return this.text = had.words;
-      const words = await hear(await this.sound());
-      if (words) { this.text = words; store.add({ id: this.id, words }, 'words').catch(() => {}) } else this.said = null;
-      return words;
-    }).catch(() => { this.said = null; return null });
+      const all = await store.get('words', this.id + store.WHOLE); if (all) return this.text = all.words;
+      // these may not be whole: they can be used right away, but get another try
+      const had = await store.get('words', this.id); if (had) this.text = had.words;
+      const now = await hear(await this.sound()), count = t => t.split(' ').length;
+      if (now) {
+        if (!had || count(now.words) >= count(had.words)) this.text = now.words;
+        store.add({ id: this.id + (now.whole ? store.WHOLE : ''), words: this.text }, 'words').catch(() => {});
+        if (hung?.id === this.id) sheet(hung, this.text);
+      } else if (!had) this.said = null;
+      return this.text;
+    }).catch(() => { this.said = null; return this.text ?? null });
   }
   async press() {
     if (this.on) return this.pause();
@@ -294,12 +300,16 @@ function choose(s, words) {
 $('choice').onclick = e => e.stopPropagation();
 
 // The poster, before it is saved. What was said is on it as it is; nobody can change it.
-const unhang = () => { $('proof').classList.remove('on'); $('sheet').replaceChildren(); big.append($('play')) };
-async function show(s, words) {
+let hung = null; // the photo whose poster is shown
+const unhang = () => { hung = null; $('proof').classList.remove('on'); $('sheet').replaceChildren(); big.append($('play')) };
+function show(s, words) {
   voices.get(s.id)?.pause();
   $('proof').classList.add('on'); $('proof').append($('play'));
+  hung = s; return sheet(s, words);
+}
+async function sheet(s, words) {
   $('keep').onclick = e => { e.stopPropagation(); saved('Your poster is saved.', () => keepPoster(s.src, s.when, date(s.when), time(s.when), words)) };
-  const cv = await poster(s.src, date(s.when), time(s.when), words, 1240);
+  const cv = await poster(s.src, date(s.when), time(s.when), words, 1240); if (hung !== s) return;
   cv.className = 'sheet'; cv.role = 'img'; cv.ariaLabel = 'Your poster: ' + words; $('sheet').replaceChildren(cv);
 }
 $('proof').onclick = e => e.stopPropagation(); $('leave').onclick = leave;
